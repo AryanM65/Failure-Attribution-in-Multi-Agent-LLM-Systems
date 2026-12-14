@@ -1,0 +1,23 @@
+br seed 0: t_a 0.3 t_m 0.1 val pair 22.26  9s
+== br: repo_test 16.68/68.03/30.45  hf_test 20.09/79.67/33.49  who_when 2.63/36.53/7.17
+mlknn seed 0: t_a 0.4 t_m 0.1 val pair 12.34  7s
+== mlknn: repo_test 9.67/44.94/17.21  hf_test 12.00/49.64/19.91  who_when 1.88/28.24/9.43
+ecc seed 0: t_a 0.1 t_m 0.2 val pair 22.40  55s
+ecc seed 1: t_a 0.1 t_m 0.2 val pair 21.28  56s
+ecc seed 2: t_a 0.1 t_m 0.2 val pair 22.41  50s
+ecc seed 3: t_a 0.1 t_m 0.2 val pair 23.37  48s
+ecc seed 4: t_a 0.1 t_m 0.2 val pair 22.51  46s
+== ecc: repo_test 17.27/68.78/29.65  hf_test 20.57/78.74/32.48  who_when 3.09/33.35/8.39
+rakel seed 0: t_a 0.3 t_m 0.1 val pair 22.46  133s
+rakel seed 1: t_a 0.3 t_m 0.1 val pair 22.56  139s
+rakel seed 2: t_a 0.3 t_m 0.1 val pair 22.51  109s
+rakel seed 3: t_a 0.3 t_m 0.1 val pair 22.60  107s
+rakel seed 4: t_a 0.3 t_m 0.1 val pair 22.55  113s
+== rakel: repo_test 16.83/68.31/30.78  hf_test 20.41/79.99/33.59  who_when 2.42/36.09/7.72
+lgbm seed 0: t_a 0.3 t_m 0.1 val pair 33.16  123s
+lgbm seed 1: t_a 0.3 t_m 0.1 val pair 33.12  117s
+lgbm seed 2: t_a 0.3 t_m 0.1 val pair 32.75  124s
+lgbm seed 3: t_a 0.4 t_m 0.1 val pair 32.99  130s
+lgbm seed 4: t_a 0.4 t_m 0.1 val pair 33.23  122s
+== lgbm: repo_test 16.09/59.36/25.26  hf_test 19.84/68.48/28.19  who_when 1.80/33.47/6.52
+total 1492s

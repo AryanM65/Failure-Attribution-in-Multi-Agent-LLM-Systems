@@ -25,6 +25,8 @@ PATHS = {
     "who_when": WHOWHEN_PATH,
     # the repo's other 600-record file (no ids in common with the HF test file); used only for the zero-shot test-file check
     "test_repo": AEGIS_ROOT / "third_party" / "AEGIS" / "evaluation" / "data" / "aegis.jsonl",
+    # authors' 477-record re-evaluation subset for models trained on the old split (split-fix-v1, Dec 2026)
+    "reeval": RAW / "split-fix-v1" / "test.jsonl",
 }
 
 

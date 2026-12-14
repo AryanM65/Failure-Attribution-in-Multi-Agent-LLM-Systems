@@ -5,6 +5,9 @@
 \usepackage{booktabs,tabularx,array,url}
 \usepackage[title]{appendix}
 \usepackage{pgfplots,tikz}
+\newcommand{\cisize}{\fontsize{6}{7}\selectfont}% interval text in tables; sn-jnl's \scriptsize is larger than \footnotesize
+\usepackage[section]{placeins}% keep each table in the section that discusses it
+\renewcommand{\topfraction}{0.9}\renewcommand{\textfraction}{0.07}\renewcommand{\floatpagefraction}{0.75}\setcounter{topnumber}{4}\setcounter{totalnumber}{6}
 \usetikzlibrary{shapes.geometric,arrows.meta,positioning}
 \pgfplotsset{compat=1.16}
 \usepackage[T1]{fontenc}
@@ -212,9 +215,9 @@
 \author[1]{\fnm{Savita} \sur{Yadav}}\email{savita.yadav@nsut.ac.in}
 
 \affil*[1]{\orgdiv{Department of Computer Science and Engineering}, \orgname{Netaji Subhas University of Technology}, \orgaddress{\city{New Delhi}, \country{India}}}
-\abstract{When a multi-agent system built from large language models (LLMs) fails, which agent is to blame, and what went wrong? AEGIS-Bench offers 9,533 injected failures for training and testing, and Who\&When offers 184 natural ones. We ask how far AEGIS-Bench scores can be trusted, using the benchmark authors' published results as the reference. First, \dupTrain{} of the 600 Hugging Face test conversations (\dupTrainPct\%) are verbatim copies of training records; removing them from training costs one fixed model \dropAE{} pair micro-F1 points on the authors' test file and \dropHF{} on the Hugging Face file. Second, a model that never reads the conversation, and sees only agent name, framework and turn counts, reaches \shortAEpair{} pair micro-F1 (95\% interval \shortAEpairLo--\shortAEpairHi) on the authors' file, above the authors' own contrastive method (\pubDCL) and every published zero-shot LLM row. Third, a fine-tuned ensemble of 14 encoders trained on duplicate-free data reaches \ensAEpair{} pair and \ensAEerror{} error micro-F1, above the authors' fine-tuned 14B model (\pubSFT{} and \pubSFTerror), but behind it at the agent level (\ensAEagent{} against \pubSFTagent). Fourth, on Who\&When the same ensemble scores \wwAllNo{} pair micro-F1 with all feature blocks, no better than the model that ignores the text; label-shift correction helped clearly only under a block mask we chose after seeing Who\&When (\wwNameNo{} to \wwNameShift). Fifth, \nmDyMis{} of \nmDyTot{} gold agent labels in one framework differ from the speaker names only in letter case, which exact matching cannot credit. A scorer test against the authors' code supports the comparison.}
+\abstract{When a multi-agent system built from large language models fails, which agent is to blame, and what went wrong? We audit AEGIS-Bench, a benchmark of 9,533 injected failures, and test transfer to Who\&When, which holds 184 natural failures. Of the 600 Hugging Face test conversations, 123 are verbatim copies of training records; removing them from training costs one fixed model 6.1 to 9.2 pair micro-F1 points, and the benchmark's authors have since confirmed these duplicates in a corrected release. A model that never reads the conversation reaches 10.75 pair micro-F1, above the authors' contrastive method and every published zero-shot LLM. Trained on duplicate-free data, an ensemble of 14 fine-tuned MiniLM encoders reaches 35.77 pair and 45.79 error micro-F1, above the authors' 14B model (16.62 and 27.53) but below it at the agent level. Eight data-mining baselines run under one protocol (five multi-label learners, Isolation Forest, a random-walk root-cause ranker and StepFinder) do not beat a frozen-encoder model, and the anomaly-based rankers stay at the trivial floor because faulty LLM agents do not look anomalous. On Who\&When every model family stays near a no-text baseline. Label-shift correction would add 3.7 to 6.8 points if the true mode prior were known, but EM, black-box shift estimation and calibrated EM all move the prior away from the truth, because calibration breaks across the shift. We also report agent-name case mismatches that exact matching cannot credit, and release all code, logs and predictions.}
 
-\keywords{multi-agent systems, large language models, failure attribution, benchmark leakage, shortcut learning, label shift}
+\keywords{failure attribution, multi-agent systems, large language models, benchmark leakage, multi-label learning, label shift}
 
 \maketitle
 
@@ -230,6 +233,7 @@ We audit one of these benchmarks, AEGIS-Bench, and look at how well a small trai
 \item \textbf{RQ3.} How large is the gap between in-domain and natural (Who\&When) attribution, and does hiding feature blocks (block-dropout) narrow it?
 \item \textbf{RQ4.} Does correcting for a shifted failure-mode mix (label shift) help, and when does it fail?
 \item \textbf{RQ5.} Do framework-adversarial training and a cheap frozen LLM judge help (earlier study, as logged)?
+\item \textbf{RQ6.} How do established methods from the data-mining literature (multi-label learners, unsupervised anomaly and root-cause rankers, a recent lightweight attributor and standard label-shift estimators) compare with ours when run under the same protocol, and what do they reveal about the benchmark?
 \end{itemize}
 Our contributions are as follows.
 \begin{enumerate}
@@ -238,7 +242,9 @@ Our contributions are as follows.
 \item \textbf{A like-for-like comparison} with published rows: the published training data minus test duplicates, and a scorer shown to match the authors' (Section~\ref{sec:main}).
 \item \textbf{A negative and a conditional transfer result} on Who\&When: all-blocks transfer is at the shortcut-only level, and label shift helps clearly under one post hoc mask only, with an effect that differs across training configurations (Section~\ref{sec:ww}).
 \item \textbf{Controlled negative results} for adversarial framework removal and a frozen judge, reported as logged with their limits (Section~\ref{sec:legacy}).
+\item \textbf{A comparative study} with eight attribution baselines and three label-shift estimators drawn from the data-mining literature, all run by us under one protocol and scorer, together with a Shapley decomposition of what each input block contributes and a re-evaluation on the benchmark authors' corrected 477-record subset (Section~\ref{sec:compare}).
 \end{enumerate}
+In December 2026 the benchmark's authors released corrected splits (\texttt{split-fix-v1}) in which training, validation and test share no input, and they replaced the repository test file with the Hugging Face file~\cite{aegisfix}. Their audit counts the same 123 Hugging Face and 125 repository-file duplicates that we report in Section~\ref{sec:leak}. We treat this as independent confirmation of RQ1 and use the 477-record subset they recommend for models trained on the old split as an additional test set.
 The closest prior audit of AEGIS-Bench, by Xu and Gao~\cite{audit2}, scores zero-shot judges against speaker-name-only predictors at the agent level and notes a name-format issue in its test conversations. We did not find a duplicate audit of the released AEGIS files, a pair-level no-text baseline compared with published rows, or EM label-shift correction applied to failure attribution, but our literature search was limited (Section~\ref{sec:limits}).
 
 \section{Related Work}
@@ -248,16 +254,25 @@ Table~\ref{tab:related} lists the closest prior work and what each piece leaves 
 Representative MAS include conversational frameworks~\cite{wu}, role-based software teams~\cite{hong}, multi-agent debate~\cite{du}, networked topologies~\cite{qian}, dynamic agent networks~\cite{dylan}, hierarchical role assignment~\cite{agentverse}, orchestrator--executor systems~\cite{magentic} and tool-using agents~\cite{smol}. MAST analyses over 1,600 annotated traces from seven frameworks and derives the 14-mode taxonomy that AEGIS reuses, finding that many failures come from system design and coordination~\cite{mast}. TRAIL annotates agentic traces with located issues~\cite{trail}.
 
 \subsection{Failure attribution on natural and injected data}
-Who\&When~\cite{whowhen} was the first to ask for the responsible agent and the decisive step, using logs from 127 MAS; its authors report low step-level accuracy. AEGIS~\cite{aegis} brings a large injected dataset, supervised and reinforcement fine-tuning of LLMs, and DCL, a small contrastive model. AgenTracer~\cite{agentracer} trains a tracer on counterfactually replayed and fault-injected trajectories. CORRECT~\cite{correct} needs no training and instead retrieves schemata distilled from past failures. AFANet~\cite{afanet}, still a preprint, uses a light graph network and mentions test-time adaptation. Who\&When Pro~\cite{whenpro} simply adds more injected data.
+Who\&When~\cite{whowhen} was the first to ask for the responsible agent and the decisive step, using logs from 127 MAS; its authors report low step-level accuracy. AEGIS~\cite{aegis} brings a large injected dataset, supervised and reinforcement fine-tuning of LLMs, and DCL, a small contrastive model. AgenTracer~\cite{agentracer} trains a tracer on counterfactually replayed and fault-injected trajectories. CORRECT~\cite{correct} needs no training and instead retrieves schemata distilled from past failures. AFANet~\cite{afanet}, still a preprint, uses a light graph network and mentions test-time adaptation. Who\&When Pro~\cite{whenpro} simply adds more injected data. Lightweight attributors have since reached the data-mining venues: StepFinder~\cite{stepfinder} (KDD 2026) encodes each step's content and agent identity, runs a bidirectional LSTM, agent-aware attention and gating, multi-scale temporal differencing and a position bias, and reports higher step accuracy than prompted LLMs on Who\&When at a fraction of the inference time. Further preprints model the log as a causal graph (CHIEF~\cite{chief}), search over step dependencies (FALAT~\cite{falat}), collect full execution traces (TraceElephant~\cite{elephant}) or allow several valid root causes per failure (MP-Bench~\cite{mpbench}). We run StepFinder's published architecture as a baseline (Section~\ref{sec:compare}); the preprints report step-level accuracy on Who\&When, which our (agent, mode) metric does not measure, so we discuss but do not tabulate them.
 
-\subsection{Validity of injected benchmarks and shortcut learning}
-Models often succeed on a benchmark by using cues that correlate with the label~\cite{geirhos}. For failure attribution, three recent audits are close to ours. Xu and Gao~\cite{audit2} test whether judge scores reflect cues: on three benchmarks, simple predictors match or beat GPT-4.1, and on AEGIS-Bench a predictor that blames every speaker matches GPT-4.1 on agent-level micro-F1 (49.2 against 50.0) but trails on exact-set accuracy. They evaluate 600 AEGIS conversations from one Hugging Face revision (107 of which no longer appear in the current release), report that 275 of 417 annotated names that match no speaker differ only by case or whitespace, use zero-shot GPT-4.1 as the only judge and run no trained model on AEGIS. Pal et al.~\cite{audit1} audit whether an injected-failure benchmark picks the same monitor as natural failures, on synthetic enterprise audit bundles rather than AEGIS-Bench. CatchBench~\cite{catch} shows that a rule reading only declaration order can reach perfect F1 on one configuration source, which supports checking labels for shortcuts. We read the first paper in full through a summarising tool, the second in its main text, and the third at abstract level. We add a duplicate and overlap audit of the released AEGIS files, trained models compared with published rows, a pair-level no-text baseline with file-specific floors, and transfer of a trained model to natural failures.
+\subsection{Root-cause analysis and anomaly detection in data mining}
+Failure attribution in a multi-agent log is a root-cause analysis (RCA) problem on a small interaction graph, a setting the data-mining community has long studied for online service systems. CIRCA~\cite{circa} (KDD 2022) casts RCA as recognising which monitored variables were intervened on in a causal graph, and REASON~\cite{reason} (KDD 2023) learns interdependent causal networks with hierarchical graph networks and ranks root causes by a random walk with restart over the learned graph. Unsupervised anomaly detectors such as Isolation Forest~\cite{iforest,iforestTKDD} (ICDM 2008; TKDD 2012) score points by how easily they are isolated, and graph anomaly detection, surveyed in TKDE by Ma et al.~\cite{gadsurvey} and Qiao et al.~\cite{gadsurvey2}, scores nodes, edges or whole graphs. These methods assume that the faulty entity looks unusual relative to its peers or to normal operation. Whether an injected or natural faulty agent in an LLM conversation looks unusual in this sense is an empirical question, which we test with an Isolation Forest and a random walk with restart on the agent hand-off graph.
 
-\subsection{Label shift, calibration and adaptation}
-Label (prior) shift, in which the class mix changes while the class-conditional input distribution does not, can be corrected with an EM procedure~\cite{saerens} or with bias-corrected calibration~\cite{alexandari}; both depend on calibrated predictions~\cite{guo}. Domain-adversarial training removes domain information from features by gradient reversal~\cite{ganin}. Feature-block dropout is a variant of dropout~\cite{dropout} and modality dropout~\cite{moddrop}.
+\subsection{Multi-label learning}
+Predicting a set of (agent, mode) pairs is a multi-label problem. The TKDE review of Zhang and Zhou~\cite{mlreview} separates problem-transformation methods, such as binary relevance and classifier chains~\cite{cc}, from algorithm-adaptation methods such as ML-kNN~\cite{mlknn}. RAkEL~\cite{rakel} (TKDE 2011) trains label-powerset classifiers on random small label subsets to capture label correlations at modest cost. Our head is a binary-relevance-style network with a shared hidden layer, so these methods are the natural comparison for the head itself; we add gradient-boosted trees~\cite{lgbm} as a strong learner for tabular features.
+
+\subsection{Validity of injected benchmarks, leakage and shortcut learning}
+Leakage, the presence in training of information about the target that should not be legitimately available, was formalised for data mining by Kaufman et al.~\cite{leakkdd,leaktkdd} (KDD 2011; TKDD 2012), who list it among the most common data-mining mistakes and propose detecting it by auditing how training and evaluation records were generated. Verbatim test duplicates in a training split are the simplest instance, and the same concern drives the recent literature on benchmark contamination of LLMs~\cite{contam}. Models also often succeed on a benchmark by using cues that correlate with the label~\cite{geirhos}. For failure attribution, three recent audits are close to ours. Xu and Gao~\cite{audit2} test whether judge scores reflect cues: on three benchmarks, simple predictors match or beat GPT-4.1, and on AEGIS-Bench a predictor that blames every speaker matches GPT-4.1 on agent-level micro-F1 (49.2 against 50.0) but trails on exact-set accuracy. They evaluate 600 AEGIS conversations from one Hugging Face revision (107 of which no longer appear in the current release), report that 275 of 417 annotated names that match no speaker differ only by case or whitespace, use zero-shot GPT-4.1 as the only judge and run no trained model on AEGIS. Pal et al.~\cite{audit1} audit whether an injected-failure benchmark picks the same monitor as natural failures, on synthetic enterprise audit bundles rather than AEGIS-Bench. CatchBench~\cite{catch} shows that a rule reading only declaration order can reach perfect F1 on one configuration source, which supports checking labels for shortcuts. We read the first paper in full through a summarising tool, the second in its main text, and the third at abstract level. We add a duplicate and overlap audit of the released AEGIS files, trained models compared with published rows, a pair-level no-text baseline with file-specific floors, and transfer of a trained model to natural failures.
+
+\subsection{Distribution shift, label shift and calibration}
+Moving from injected to natural failures is a distribution shift. The TKDE reviews of concept drift~\cite{drift} and domain generalisation~\cite{dg} organise the remedies into detecting and adapting to a changed distribution and learning representations that generalise to an unseen domain; our block-dropout masks belong to the second family. Label (prior) shift, in which the class mix changes while the class-conditional input distribution does not, can be estimated by EM~\cite{saerens}, by inverting a confusion matrix of a black-box predictor (BBSE~\cite{bbse}), or by EM after bias-corrected calibration~\cite{alexandari}; all of them depend on calibrated predictions~\cite{guo}, and label-shift adaptation remains an active topic, for example for wearable sensors~\cite{dwlr}. We compare all three estimators (Section~\ref{sec:shiftcmp}). Domain-adversarial training removes domain information from features by gradient reversal~\cite{ganin}. Feature-block dropout is a variant of dropout~\cite{dropout} and modality dropout~\cite{moddrop}.
+
+\subsection{Explaining which inputs a model uses}
+\v{S}trumbelj and Kononenko~\cite{strumbelj} (KAIS 2014) explain a prediction model by the game-theoretic (Shapley) contribution of each input feature, a principle that applies equally to groups of features. We use it to divide a model's score among its input blocks (Section~\ref{sec:shapley}), complementing the masking experiments, which change one block at a time.
 
 \subsection{LLM judges and research gaps}
-LLM-as-a-judge scores outputs with a prompted model and depends on option position and prompt format~\cite{zheng}. We see four gaps. Each is worded as ``we did not find'', since our search was limited and some sources are preprints. \textbf{G1:} a duplicate audit of the released AEGIS files, and a pair-level no-text baseline compared with published rows (agent-level speaker-name predictors exist~\cite{audit2}). \textbf{G2:} a like-for-like comparison with the published AEGIS rows that removes test duplicates from training. \textbf{G3:} the failure-mode mix treated as a label shift for attribution. \textbf{G4:} a map of which input blocks a small attributor relies on and what happens when they are hidden.
+LLM-as-a-judge scores outputs with a prompted model and depends on option position and prompt format~\cite{zheng}. We see four gaps. Each is worded as ``we did not find'', since our search was limited and some sources are preprints. \textbf{G1:} a duplicate audit of the released AEGIS files, and a pair-level no-text baseline compared with published rows (agent-level speaker-name predictors exist~\cite{audit2}). \textbf{G2:} a like-for-like comparison with the published AEGIS rows that removes test duplicates from training. \textbf{G3:} the failure-mode mix treated as a label shift for attribution. \textbf{G4:} a map of which input blocks a small attributor relies on and what happens when they are hidden. \textbf{G5:} a comparison of failure attributors with standard multi-label, anomaly-detection and root-cause methods under one protocol and scorer, which would show whether a task-specific design is needed at all.
 
 \begin{table*}[t]
 \caption{Closest related work and the dimensions covered by this study.}
@@ -275,8 +290,14 @@ AgenTracer~\cite{agentracer} & Counterfactual replay and fault injection; RL-tra
 CORRECT~\cite{correct} & Training-free error schemata retrieved at inference & Injected set; Who\&When & Judge-style; no shift analysis \\
 AFANet~\cite{afanet} (preprint) & Lightweight GNN; test-time adaptation & AEGIS-Bench; Who\&When & Single remedy; no duplicate or shortcut controls \\
 Who\&When Pro~\cite{whenpro} & Larger injected benchmark & Injected failures & More injected data; no transfer study \\
+StepFinder~\cite{stepfinder} (KDD'26) & Lightweight temporal-semantic step attributor & Who\&When (step level) & Step only; no mode labels; not run on injected benchmarks (we run it, Sec.~\ref{sec:compare}) \\
+CHIEF, FALAT~\cite{chief,falat} (preprints) & Causal-graph or dependency-guided search over logs & Who\&When (agent and step level) & LLM-based; step-level metrics \\
+CIRCA, REASON~\cite{circa,reason} (KDD'22, '23) & Causal-graph root-cause ranking & Microservice monitoring metrics & Not applied to LLM conversations (we run a ranker of this kind) \\
+iForest, GAD~\cite{iforest,gadsurvey} (ICDM'08, TKDE) & Unsupervised anomaly scoring & Tabular and graph data & Assumes the faulty unit looks unusual (we test this) \\
+RAkEL, ML-kNN~\cite{rakel,mlknn} (TKDE'11) & Multi-label learners & Text, image, biology & Not compared on attribution (we run them) \\
+Leakage~\cite{leakkdd,leaktkdd} (KDD'11, TKDD'12) & Formal leakage definition and audit & Data-mining competitions & Not applied to attribution benchmarks \\
 Audits~\cite{audit1,audit2,catch} & Validity and shortcut checks; speaker-name-only predictors on AEGIS~\cite{audit2} & Judges; AEGIS agent level only~\cite{audit2}; other benchmarks & No duplicate audit, trained model, pair-level no-text baseline or published-row comparison \\
-\textbf{This work} & Duplicate audit, floors, no-text baseline, deduplicated-protocol ensemble, block masks, label shift & AEGIS-Bench (two test files); Who\&When & --- \\
+\textbf{This work} & Duplicate audit, floors, no-text baseline, deduplicated-protocol ensemble, block masks, label shift, 8 baselines and 3 shift estimators under one protocol & AEGIS-Bench (two test files and the authors' corrected 477-record subset); Who\&When & --- \\
 \bottomrule
 \end{tabularx}
 \end{table*}
@@ -312,10 +333,10 @@ Who\&When & 184 & Out-of-domain test only \\
 In the released training split (7,146 records) the most frequent mode (FM-1.1) has 1,632 labelled instances and the least frequent (FM-3.1) 1,004, so the injected mode mix is close to balanced. In the 3,865-record query-disjoint subset used by the earlier study the counts are 954 for FM-1.1 and 529 for FM-2.6, the least frequent mode there. Who\&When averages about 3.7 agents per record, and about 27\% of agents are faulty. FM-2.6 and FM-3.3 account for about 47\% of its labels, and FM-2.6 is the most frequent mode there (about 26\%). This gap between a near-uniform injected mix and a skewed natural mix motivates the label-shift correction. Because each Who\&When record has exactly one faulty agent, a single wrong record changes pair micro-F1 by about half a point, which is why the intervals in Table~\ref{tab:ww} are wide.
 
 \subsection{Two test files}
-The authors' repository contains \texttt{aegis.jsonl} with 100 records per benchmark (GSM8K, HumanEval, MATH, MMLU, SciBench and GAIA split 40 + 60), which matches the description in~\cite{aegis}. The Hugging Face \texttt{test.jsonl} has 600 records but a different benchmark mix (105, 105, 105, 105 and 104 records for five benchmarks, 76 for GAIA). The two files share no record ids but \sharedConv{} identical conversations. A concurrent audit reports that 107 of 600 conversations in an earlier Hugging Face revision of the test file are absent from the current release~\cite{audit2}, so the Hugging Face file itself has changed over time. The published paper does not name its test file, so we report both, with the authors' file primary because it matches the description.
+The authors' repository contains \texttt{aegis.jsonl} with 100 records per benchmark (GSM8K, HumanEval, MATH, MMLU, SciBench and GAIA split 40 + 60), which matches the description in~\cite{aegis}. The Hugging Face \texttt{test.jsonl} has 600 records but a different benchmark mix (105, 105, 105, 105 and 104 records for five benchmarks, 76 for GAIA). The two files share no record ids but \sharedConv{} identical conversations. A concurrent audit reports that 107 of 600 conversations in an earlier Hugging Face revision of the test file are absent from the current release~\cite{audit2}, so the Hugging Face file itself has changed over time. The published paper does not name its test file, so we report both, with the authors' file primary because it matches the description. The authors' file is the August 2026 revision of the repository (commit \texttt{18fecc5}); in December 2026 the authors replaced it with a byte-for-byte copy of the Hugging Face file and released corrected splits (6,755 / 1,679 / 600 records, no shared input between splits) together with a 477-record re-evaluation subset, the Hugging Face test file minus the 123 records duplicated in the old training split, recommended for models trained on that split~\cite{aegisfix}. We pin the August revision for all authors'-file numbers and report the 477-record subset as a third AEGIS test set (Section~\ref{sec:reeval}).
 
 \subsection{Scope and design choices}\label{sec:scope}
-Four choices limit what we can claim. First, we use one injected and one natural benchmark. AEGIS-Bench is the largest injected set with both agent and mode labels, and Who\&When is the natural set AEGIS itself tests on out of domain, so our transfer results can be read against published rows. Second, we use one encoder family. MiniLM is small enough to fine-tune 14 times on free GPUs and to retrain heads on a CPU, which is what made ensembles, block masks and intervals affordable; we say nothing about larger encoders. Third, published rows are our reference, because our question is whether published numbers mean what they seem to mean. Every comparison therefore uses the benchmark authors' scorer and published rows, and only our own models are run under their protocol. Re-running their fine-tuned 14B models would add variation from prompts, decoding and parsing, and we could not afford it. We did run two lighter published baselines, a zero-shot Qwen2.5-7B and a DCL-style encoder, as a reproduction check (Section~\ref{sec:repro}). Fourth, AgenTracer, CORRECT and AFANet report different tasks, metrics or data, so we cite them but keep their numbers out of our tables. The baselines in Tables~\ref{tab:aegis} and~\ref{tab:aegishf} thus come from a single source, which Section~\ref{sec:limits} counts as a limitation.
+Four choices limit what we can claim. First, we use one injected and one natural benchmark. AEGIS-Bench is the largest injected set with both agent and mode labels, and Who\&When is the natural set AEGIS itself tests on out of domain, so our transfer results can be read against published rows. Second, we use one encoder family. MiniLM is small enough to fine-tune 14 times on free GPUs and to retrain heads on a CPU, which is what made ensembles, block masks and intervals affordable; we say nothing about larger encoders. Third, published rows are our reference, because our question is whether published numbers mean what they seem to mean. Every comparison therefore uses the benchmark authors' scorer and published rows, and only our own models are run under their protocol. Re-running their fine-tuned 14B models would add variation from prompts, decoding and parsing, and we could not afford it. We did run two lighter published baselines, a zero-shot Qwen2.5-7B and a DCL-style encoder, as a reproduction check (Section~\ref{sec:repro}). Fourth, AgenTracer, CORRECT, AFANet and the step-level preprints report different tasks, metrics or data, so we cite them but do not copy their numbers. Instead of relying on published rows from a single source, we re-ran eight methods from the data-mining literature ourselves under exactly our protocol, features, decoder and scorer (Section~\ref{sec:compare}): five multi-label learners, two unsupervised anomaly and root-cause rankers, and StepFinder~\cite{stepfinder}, the most recent lightweight attributor we found with public code.
 
 \subsection{Scorer parity}
 We re-implemented the metric and checked it against the authors' \texttt{evaluate.py}. On 200 random datasets, and on a full JSONL run through the authors' \texttt{evaluate\_results}, micro and macro F1 agree to $10^{-12}$. A third test pins down the one place where the two differ: the authors skip non-list predictions, while our harness counts them as empty. We also broke the scorer on purpose to confirm that this test fails when it should.
@@ -409,12 +430,12 @@ DCL & rep. & 8.33 & 22.93 & 24.73 \\
 Aegis-SFT & rep. & 16.62 & 76.53 & 27.53 \\
 Aegis-GRPO & rep. & 6.84 & 49.74 & 21.19 \\
 \midrule
-Trivial floor & ours & 6.47 {\scriptsize[6.2, 6.7]} & 62.00 {\scriptsize[59.7, 64.3]} & 26.19 {\scriptsize[25.4, 27.0]} \\
-Frequency baseline & ours & 10.77 {\scriptsize[10.0, 11.5]} & 69.55 {\scriptsize[66.7, 72.2]} & 27.24 {\scriptsize[26.3, 28.2]} \\
-Shortcut-only (no text) & ours & 10.75 {\scriptsize[9.2, 12.4]} & 58.35 {\scriptsize[55.5, 61.2]} & 23.54 {\scriptsize[21.5, 25.7]} \\
-Content-only & ours & 16.79 {\scriptsize[15.5, 18.0]} & 69.62 {\scriptsize[66.9, 72.3]} & 30.89 {\scriptsize[29.3, 32.4]} \\
-Full, frozen encoder, 1 model & ours & 20.02 {\scriptsize[18.5, 21.5]} & 68.45 {\scriptsize[65.6, 71.0]} & 31.43 {\scriptsize[29.7, 33.0]} \\
-\textbf{Fine-tuned, 14 encoders} & ours & 35.77 {\scriptsize[33.1, 38.2]} & 73.20 {\scriptsize[70.2, 76.0]} & 45.79 {\scriptsize[43.3, 48.0]} \\
+Trivial floor & ours & 6.47 {\cisize[6.2, 6.7]} & 62.00 {\cisize[59.7, 64.3]} & 26.19 {\cisize[25.4, 27.0]} \\
+Frequency baseline & ours & 10.77 {\cisize[10.0, 11.5]} & 69.55 {\cisize[66.7, 72.2]} & 27.24 {\cisize[26.3, 28.2]} \\
+Shortcut-only (no text) & ours & 10.75 {\cisize[9.2, 12.4]} & 58.35 {\cisize[55.5, 61.2]} & 23.54 {\cisize[21.5, 25.7]} \\
+Content-only & ours & 16.79 {\cisize[15.5, 18.0]} & 69.62 {\cisize[66.9, 72.3]} & 30.89 {\cisize[29.3, 32.4]} \\
+Full, frozen encoder, 1 model & ours & 20.02 {\cisize[18.5, 21.5]} & 68.45 {\cisize[65.6, 71.0]} & 31.43 {\cisize[29.7, 33.0]} \\
+\textbf{Fine-tuned, 14 encoders} & ours & 35.77 {\cisize[33.1, 38.2]} & 73.20 {\cisize[70.2, 76.0]} & 45.79 {\cisize[43.3, 48.0]} \\
 \bottomrule
 \end{tabular}\end{lrbox}\fitfinish
 \end{table*}
@@ -427,12 +448,12 @@ Full, frozen encoder, 1 model & ours & 20.02 {\scriptsize[18.5, 21.5]} & 68.45 {
 \toprule
 Model & Pair & Agent & Error \\
 \midrule
-Trivial floor & 7.35 {\scriptsize[7.1, 7.6]} & 68.58 {\scriptsize[67.1, 70.0]} & 27.14 {\scriptsize[26.4, 27.9]} \\
-Frequency baseline & 12.81 {\scriptsize[12.0, 13.5]} & 80.45 {\scriptsize[79.2, 81.7]} & 28.87 {\scriptsize[27.9, 29.9]} \\
-Shortcut-only (no text) & 11.74 {\scriptsize[10.3, 13.3]} & 68.37 {\scriptsize[66.6, 70.1]} & 24.93 {\scriptsize[22.9, 26.9]} \\
-Content-only & 18.77 {\scriptsize[17.6, 19.9]} & 75.17 {\scriptsize[73.7, 76.6]} & 32.60 {\scriptsize[31.1, 34.0]} \\
-Full, frozen encoder, 1 model & 23.84 {\scriptsize[22.3, 25.4]} & 79.13 {\scriptsize[77.6, 80.5]} & 34.13 {\scriptsize[32.4, 35.8]} \\
-\textbf{Fine-tuned, 14 encoders} & 39.72 {\scriptsize[37.5, 42.1]} & 84.31 {\scriptsize[82.8, 85.9]} & 47.58 {\scriptsize[45.4, 49.8]} \\
+Trivial floor & 7.35 {\cisize[7.1, 7.6]} & 68.58 {\cisize[67.1, 70.0]} & 27.14 {\cisize[26.4, 27.9]} \\
+Frequency baseline & 12.81 {\cisize[12.0, 13.5]} & 80.45 {\cisize[79.2, 81.7]} & 28.87 {\cisize[27.9, 29.9]} \\
+Shortcut-only (no text) & 11.74 {\cisize[10.3, 13.3]} & 68.37 {\cisize[66.6, 70.1]} & 24.93 {\cisize[22.9, 26.9]} \\
+Content-only & 18.77 {\cisize[17.6, 19.9]} & 75.17 {\cisize[73.7, 76.6]} & 32.60 {\cisize[31.1, 34.0]} \\
+Full, frozen encoder, 1 model & 23.84 {\cisize[22.3, 25.4]} & 79.13 {\cisize[77.6, 80.5]} & 34.13 {\cisize[32.4, 35.8]} \\
+\textbf{Fine-tuned, 14 encoders} & 39.72 {\cisize[37.5, 42.1]} & 84.31 {\cisize[82.8, 85.9]} & 47.58 {\cisize[45.4, 49.8]} \\
 \bottomrule
 \end{tabular}\end{lrbox}\fitfinish
 \end{table*}
@@ -445,8 +466,8 @@ Full, frozen encoder, 1 model & 23.84 {\scriptsize[22.3, 25.4]} & 79.13 {\script
 \toprule
 Test file & Released & Deduplicated & Drop \\
 \midrule
-Authors' file & 26.15 {\scriptsize[24.0, 28.4]} & 20.02 {\scriptsize[18.5, 21.5]} & 6.13 \\
-Hugging Face file & 33.02 {\scriptsize[30.8, 35.1]} & 23.84 {\scriptsize[22.3, 25.4]} & 9.19 \\
+Authors' file & 26.15 {\cisize[24.0, 28.4]} & 20.02 {\cisize[18.5, 21.5]} & 6.13 \\
+Hugging Face file & 33.02 {\cisize[30.8, 35.1]} & 23.84 {\cisize[22.3, 25.4]} & 9.19 \\
 \bottomrule
 \end{tabular}\end{lrbox}\fitfinish
 \end{table}
@@ -459,10 +480,10 @@ Hugging Face file & 33.02 {\scriptsize[30.8, 35.1]} & 23.84 {\scriptsize[22.3, 2
 \toprule
 Input & Authors' file & HF file & Who\&When \\
 \midrule
-Trivial floor & 6.47 {\scriptsize[6.2, 6.7]} & 7.35 {\scriptsize[7.1, 7.6]} & 3.42 {\scriptsize[3.1, 3.8]} \\
-Shortcut-only & 10.75 {\scriptsize[9.2, 12.4]} & 11.74 {\scriptsize[10.3, 13.3]} & 4.95 {\scriptsize[2.7, 7.5]} \\
-Content-only & 16.79 {\scriptsize[15.5, 18.0]} & 18.77 {\scriptsize[17.6, 19.9]} & 2.71 {\scriptsize[1.6, 3.9]} \\
-Full & 20.02 {\scriptsize[18.5, 21.5]} & 23.84 {\scriptsize[22.3, 25.4]} & 1.96 {\scriptsize[1.0, 3.1]} \\
+Trivial floor & 6.47 {\cisize[6.2, 6.7]} & 7.35 {\cisize[7.1, 7.6]} & 3.42 {\cisize[3.1, 3.8]} \\
+Shortcut-only & 10.75 {\cisize[9.2, 12.4]} & 11.74 {\cisize[10.3, 13.3]} & 4.95 {\cisize[2.7, 7.5]} \\
+Content-only & 16.79 {\cisize[15.5, 18.0]} & 18.77 {\cisize[17.6, 19.9]} & 2.71 {\cisize[1.6, 3.9]} \\
+Full & 20.02 {\cisize[18.5, 21.5]} & 23.84 {\cisize[22.3, 25.4]} & 1.96 {\cisize[1.0, 3.1]} \\
 \bottomrule
 \end{tabular}\end{lrbox}\fitfinish
 \end{table*}
@@ -481,13 +502,13 @@ Aegis-SFT & rep. & 4.03 & 51.14 & 9.87 \\
 GPT-4.1 (zero-shot) & rep. & 3.36 & 42.29 & 7.00 \\
 o3 (zero-shot) & rep. & 7.41 & 53.10 & 14.88 \\
 \midrule
-Trivial floor & ours & 3.42 {\scriptsize[3.1, 3.8]} & 38.32 {\scriptsize[35.0, 41.8]} & 13.33 {\scriptsize[13.3, 13.3]} \\
-Shortcut-only (1 model) & ours & 4.95 {\scriptsize[2.7, 7.5]} & 38.08 {\scriptsize[33.2, 43.0]} & 10.87 {\scriptsize[7.5, 14.7]} \\
-Full, frozen encoder (1 model) & ours & 1.96 {\scriptsize[1.0, 3.1]} & 33.88 {\scriptsize[29.0, 39.2]} & 7.63 {\scriptsize[5.6, 10.0]} \\
-14 encoders, all blocks & ours & 4.96 {\scriptsize[2.6, 7.6]} & 49.93 {\scriptsize[44.8, 55.3]} & 7.96 {\scriptsize[4.8, 11.3]} \\
-\quad + label shift & ours & 5.14 {\scriptsize[3.2, 7.1]} & 51.69 {\scriptsize[47.8, 55.7]} & 10.28 {\scriptsize[7.5, 13.1]} \\
-14 encoders, peer block hidden$^\dagger$ & ours & 6.16 {\scriptsize[3.7, 8.8]} & 51.03 {\scriptsize[46.7, 55.3]} & 12.56 {\scriptsize[9.2, 16.0]} \\
-\quad + label shift$^\dagger$ & ours & 10.68 {\scriptsize[8.6, 12.7]} & 51.27 {\scriptsize[47.8, 54.8]} & 23.12 {\scriptsize[19.5, 26.6]} \\
+Trivial floor & ours & 3.42 {\cisize[3.1, 3.8]} & 38.32 {\cisize[35.0, 41.8]} & 13.33 {\cisize[13.3, 13.3]} \\
+Shortcut-only (1 model) & ours & 4.95 {\cisize[2.7, 7.5]} & 38.08 {\cisize[33.2, 43.0]} & 10.87 {\cisize[7.5, 14.7]} \\
+Full, frozen encoder (1 model) & ours & 1.96 {\cisize[1.0, 3.1]} & 33.88 {\cisize[29.0, 39.2]} & 7.63 {\cisize[5.6, 10.0]} \\
+14 encoders, all blocks & ours & 4.96 {\cisize[2.6, 7.6]} & 49.93 {\cisize[44.8, 55.3]} & 7.96 {\cisize[4.8, 11.3]} \\
+\quad + label shift & ours & 5.14 {\cisize[3.2, 7.1]} & 51.69 {\cisize[47.8, 55.7]} & 10.28 {\cisize[7.5, 13.1]} \\
+14 encoders, peer block hidden$^\dagger$ & ours & 6.16 {\cisize[3.7, 8.8]} & 51.03 {\cisize[46.7, 55.3]} & 12.56 {\cisize[9.2, 16.0]} \\
+\quad + label shift$^\dagger$ & ours & 10.68 {\cisize[8.6, 12.7]} & 51.27 {\cisize[47.8, 54.8]} & 23.12 {\cisize[19.5, 26.6]} \\
 \bottomrule
 \end{tabular}\end{lrbox}\fitfinish
 \end{table*}
@@ -499,10 +520,10 @@ Full, frozen encoder (1 model) & ours & 1.96 {\scriptsize[1.0, 3.1]} & 33.88 {\s
 \toprule
 Name / peer block & Authors' file & HF file & Who\&When & + shift \\
 \midrule
-on / on & 35.77 {\scriptsize[33.1, 38.2]} & 39.72 {\scriptsize[37.5, 42.1]} & 4.96 {\scriptsize[2.6, 7.6]} & 5.14 {\scriptsize[3.2, 7.1]} \\
-on / off$^\dagger$ & 32.77 {\scriptsize[30.4, 35.1]} & 36.61 {\scriptsize[34.5, 38.8]} & 6.16 {\scriptsize[3.7, 8.8]} & 10.68 {\scriptsize[8.6, 12.7]} \\
-off / on & 34.93 {\scriptsize[32.4, 37.4]} & 38.37 {\scriptsize[36.1, 40.7]} & 4.71 {\scriptsize[2.3, 7.5]} & 3.78 {\scriptsize[2.0, 5.8]} \\
-off / off & 31.84 {\scriptsize[29.4, 34.3]} & 34.88 {\scriptsize[32.7, 37.1]} & 4.77 {\scriptsize[2.6, 7.4]} & 6.67 {\scriptsize[4.8, 8.7]} \\
+on / on & 35.77 {\cisize[33.1, 38.2]} & 39.72 {\cisize[37.5, 42.1]} & 4.96 {\cisize[2.6, 7.6]} & 5.14 {\cisize[3.2, 7.1]} \\
+on / off$^\dagger$ & 32.77 {\cisize[30.4, 35.1]} & 36.61 {\cisize[34.5, 38.8]} & 6.16 {\cisize[3.7, 8.8]} & 10.68 {\cisize[8.6, 12.7]} \\
+off / on & 34.93 {\cisize[32.4, 37.4]} & 38.37 {\cisize[36.1, 40.7]} & 4.71 {\cisize[2.3, 7.5]} & 3.78 {\cisize[2.0, 5.8]} \\
+off / off & 31.84 {\cisize[29.4, 34.3]} & 34.88 {\cisize[32.7, 37.1]} & 4.77 {\cisize[2.6, 7.4]} & 6.67 {\cisize[4.8, 8.7]} \\
 \bottomrule
 \end{tabular}\end{lrbox}\fitfinish
 \end{table*}
@@ -584,16 +605,16 @@ To test whether our pipeline and the published rows are comparable at all, we ra
 Model & Test file & Pair & Agent & Error & Pair & Agent & Error \\
 \midrule
 Qwen2.5-7B, rep. & unnamed & 5.02 & 27.55 & 14.96 & 2.31 & 40.92 & 3.64 \\
-Qwen2.5-7B, ours & HF & 8.01 {\scriptsize[6.8, 9.3]} & 49.24 {\scriptsize[45.8, 52.5]} & 20.15 {\scriptsize[18.2, 22.2]} & 2.98 {\scriptsize[0.6, 5.5]} & 35.16 {\scriptsize[27.9, 42.1]} & 6.23 {\scriptsize[2.8, 9.9]} \\
+Qwen2.5-7B, ours & HF & 8.01 {\cisize[6.8, 9.3]} & 49.24 {\cisize[45.8, 52.5]} & 20.15 {\cisize[18.2, 22.2]} & 2.98 {\cisize[0.6, 5.5]} & 35.16 {\cisize[27.9, 42.1]} & 6.23 {\cisize[2.8, 9.9]} \\
 \midrule
 DCL, rep. & unnamed & 8.33 & 22.93 & 24.73 & 1.60 & 8.40 & 14.67 \\
-DCL-style, ours & authors' & 12.64 {\scriptsize[11.6, 13.7]} & 63.64 {\scriptsize[61.1, 66.1]} & 30.88 {\scriptsize[29.4, 32.3]} & 3.01 {\scriptsize[1.8, 4.3]} & 38.12 {\scriptsize[34.0, 42.4]} & 11.02 {\scriptsize[8.7, 13.5]} \\
-DCL-style, ours & HF & 13.90 {\scriptsize[13.0, 14.8]} & 69.42 {\scriptsize[67.9, 70.9]} & 32.89 {\scriptsize[31.4, 34.4]} & -- \\
+DCL-style, ours & authors' & 12.64 {\cisize[11.6, 13.7]} & 63.64 {\cisize[61.1, 66.1]} & 30.88 {\cisize[29.4, 32.3]} & 3.01 {\cisize[1.8, 4.3]} & 38.12 {\cisize[34.0, 42.4]} & 11.02 {\cisize[8.7, 13.5]} \\
+DCL-style, ours & HF & 13.90 {\cisize[13.0, 14.8]} & 69.42 {\cisize[67.9, 70.9]} & 32.89 {\cisize[31.4, 34.4]} & -- \\
 \midrule
-Trivial floor, ours & authors' & 6.47 {\scriptsize[6.2, 6.7]} & 62.00 {\scriptsize[59.7, 64.3]} & 26.19 {\scriptsize[25.4, 27.0]} & 3.42 {\scriptsize[3.1, 3.8]} & 38.32 {\scriptsize[35.0, 41.8]} & 13.33 {\scriptsize[13.3, 13.3]} \\
-Frequency, ours & authors' & 10.77 {\scriptsize[10.0, 11.5]} & 69.55 {\scriptsize[66.7, 72.2]} & 27.24 {\scriptsize[26.3, 28.2]} & 0.00 {\scriptsize[0.0, 0.0]} & 0.00 {\scriptsize[0.0, 0.0]} & 0.00 {\scriptsize[0.0, 0.0]} \\
-Flat MLP, frozen MiniLM, ours & authors' & 20.02 {\scriptsize[18.5, 21.5]} & 68.45 {\scriptsize[65.6, 71.0]} & 31.43 {\scriptsize[29.7, 33.0]} & 1.96 {\scriptsize[1.0, 3.1]} & 33.88 {\scriptsize[29.0, 39.2]} & 7.63 {\scriptsize[5.6, 10.0]} \\
-Shortcut-only MLP, ours & authors' & 10.75 {\scriptsize[9.2, 12.4]} & 58.35 {\scriptsize[55.5, 61.2]} & 23.54 {\scriptsize[21.5, 25.7]} & 4.95 {\scriptsize[2.7, 7.5]} & 38.08 {\scriptsize[33.2, 43.0]} & 10.87 {\scriptsize[7.5, 14.7]} \\
+Trivial floor, ours & authors' & 6.47 {\cisize[6.2, 6.7]} & 62.00 {\cisize[59.7, 64.3]} & 26.19 {\cisize[25.4, 27.0]} & 3.42 {\cisize[3.1, 3.8]} & 38.32 {\cisize[35.0, 41.8]} & 13.33 {\cisize[13.3, 13.3]} \\
+Frequency, ours & authors' & 10.77 {\cisize[10.0, 11.5]} & 69.55 {\cisize[66.7, 72.2]} & 27.24 {\cisize[26.3, 28.2]} & 0.00 {\cisize[0.0, 0.0]} & 0.00 {\cisize[0.0, 0.0]} & 0.00 {\cisize[0.0, 0.0]} \\
+Flat MLP, frozen MiniLM, ours & authors' & 20.02 {\cisize[18.5, 21.5]} & 68.45 {\cisize[65.6, 71.0]} & 31.43 {\cisize[29.7, 33.0]} & 1.96 {\cisize[1.0, 3.1]} & 33.88 {\cisize[29.0, 39.2]} & 7.63 {\cisize[5.6, 10.0]} \\
+Shortcut-only MLP, ours & authors' & 10.75 {\cisize[9.2, 12.4]} & 58.35 {\cisize[55.5, 61.2]} & 23.54 {\cisize[21.5, 25.7]} & 4.95 {\cisize[2.7, 7.5]} & 38.08 {\cisize[33.2, 43.0]} & 10.87 {\cisize[7.5, 14.7]} \\
 \bottomrule
 \end{tabular}\end{lrbox}\fitfinish
 \end{table*}
@@ -655,6 +676,99 @@ FM-3.3 & 46 & 53 & 9.4 & 10.9 & 10.1 \\
 \end{tabular}\end{lrbox}\fitfinish
 \end{table}
 
+\section{Comparative Study with Data-Mining Baselines}\label{sec:compare}
+Published rows come from one source and were produced on an unnamed test file. To compare like with like we ran eight further methods ourselves (Table~\ref{tab:comp}). All of them use the deduplicated training data, the frozen MiniLM per-agent features of the frozen-encoder model (content, framework, agent-name and count blocks), the same decoder with both thresholds tuned on AEGIS validation, the authors' scorer and 2,000-resample record-level intervals, so any difference comes from the learner alone. Stochastic methods use five seeds (StepFinder three); the deterministic ones (BR, ML-kNN, random walk) one. Table~\ref{tab:comp} also adds the authors' 477-record re-evaluation subset (Section~\ref{sec:reeval}).
+
+\textbf{Multi-label learners.} Binary relevance with logistic regression, an ensemble of five classifier chains with random label orders~\cite{cc}, RAkEL~\cite{rakel} (label powerset on $2L=30$ random 3-label subsets) and ML-kNN~\cite{mlknn} ($k=10$ on a 64-dimensional PCA projection) represent the problem-transformation and algorithm-adaptation families of the TKDE review~\cite{mlreview}; gradient-boosted trees~\cite{lgbm} (one per output, 300 trees) are a strong tabular learner. Each predicts the 14 mode outputs and the faulty-agent output of every agent row.
+
+\textbf{Unsupervised anomaly and root-cause rankers.} These use no attribution labels. Isolation Forest~\cite{iforest} (300 trees) scores each agent's mean content vector against all training agents. The random-walk ranker follows REASON~\cite{reason}: it builds the agent hand-off graph of a conversation (an edge for every change of speaker), reverses it so that probability flows from effects back to causes, and runs a random walk with restart (restart probability 0.15) personalised by how far each agent's content vector lies from the mean of its peers. Both scores are ranked within a record. Because they carry no mode information, a pair score is formed with the training-set mode prior (scaled to a maximum of one), and since neither score has a known sign for ``faulty'', the sign is chosen by agent AUC on validation only.
+
+\textbf{StepFinder.} We import the authors' model code unchanged~\cite{stepfinder}: per-step content and agent vectors, a two-layer BiLSTM, agent-aware attention and gating, multi-scale differencing and a position bias, trained with a temporal-consistency loss. Two adaptations were unavoidable. Its Qwen3 embedder could not be loaded in our environment, so content vectors are the same MiniLM turn vectors and agent vectors are character $n$-gram name vectors reduced to 32 dimensions; and our task needs agents and modes rather than one step, so a faulty-agent step target replaces the single root step and a 14-mode head reads each agent's pooled step states. Of three training variants (per-step binary cross-entropy at two learning rates, and the native softmax over steps), the native objective had the best validation pair score (11.66 against 10.24 and 7.68 on seed 0) and is reported. These changes mean the row measures StepFinder's architecture under our task, not the published system.
+
+% generated from aegis/results/venue_baselines.json and aegis/results/reeval477.json; do not edit by hand
+\begin{table*}[t]
+\caption{Comparative study under one protocol (deduplicated training data, frozen MiniLM features, validation-tuned thresholds, authors' scorer). Micro-F1 (\%), 95\% record-level bootstrap intervals for pair micro-F1. AE = authors' file (primary); HF = Hugging Face file; 477 = the benchmark authors' re-evaluation subset; WW = Who\&When. Family: ML multi-label learner, AD anomaly detection, RCA root-cause ranking, Seq.\ sequence attributor. Reference rows repeat Tables~\ref{tab:aegis}--\ref{tab:ww}; their 477 column comes from a re-run that reproduced the published frozen-model values within 0.3 points. DCL-style was not re-run on the 477 subset.}
+\label{tab:comp}
+\centering\footnotesize\setlength{\tabcolsep}{2.5pt}
+\begin{lrbox}{\fitbox}\begin{tabular}{@{}llrrrrrrr@{}}
+\toprule
+ & & \multicolumn{3}{c}{AE (authors' file)} & HF & 477 & \multicolumn{2}{c}{WW} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-6}\cmidrule(lr){7-7}\cmidrule(lr){8-9}
+Model & Family & Pair & Agent & Error & Pair & Pair & Pair & Agent \\
+\midrule
+Binary relevance (BR)~\cite{mlreview} & ML & 16.68 {\cisize[15.3, 18.1]} & 68.03 & 30.45 & 20.09 & 18.48 & 2.63 {\cisize[1.0, 4.5]} & 36.53 \\
+Classifier chains, 5 orders (ECC)~\cite{cc} & ML & 17.27 {\cisize[15.9, 18.6]} & 68.78 & 29.65 & 20.57 & 19.45 & 3.09 {\cisize[1.5, 5.0]} & 33.35 \\
+RAkEL, $k{=}3$, $2L$ subsets~\cite{rakel} & ML & 16.83 {\cisize[15.4, 18.2]} & 68.31 & 30.78 & 20.41 & 18.87 & 2.42 {\cisize[1.0, 4.1]} & 36.09 \\
+ML-kNN, $k{=}10$~\cite{mlknn} & ML & 9.67 {\cisize[7.9, 11.4]} & 44.94 & 17.21 & 12.00 & 9.41 & 1.88 {\cisize[0.4, 3.7]} & 28.24 \\
+Gradient-boosted trees~\cite{lgbm} & ML & 16.09 {\cisize[14.5, 17.8]} & 59.36 & 25.26 & 19.84 & 18.72 & 1.80 {\cisize[0.7, 3.3]} & 33.47 \\
+Isolation Forest + mode prior~\cite{iforest} & AD & 6.97 {\cisize[6.7, 7.3]} & 61.24 & 26.19 & 7.80 & 7.75 & 3.67 {\cisize[3.2, 4.2]} & 38.40 \\
+Random walk w. restart + mode prior~\cite{reason,circa} & RCA & 7.16 {\cisize[6.8, 7.5]} & 62.85 & 26.19 & 8.05 & 8.10 & 3.10 {\cisize[2.7, 3.6]} & 32.50 \\
+StepFinder (adapted)~\cite{stepfinder} & Seq. & 8.06 {\cisize[7.3, 8.8]} & 58.84 & 22.97 & 8.80 & 8.88 & 5.01 {\cisize[3.3, 6.7]} & 40.97 \\
+\midrule
+Trivial floor & -- & 6.47 {\cisize[6.2, 6.7]} & 62.00 & 26.19 & 7.35 & 7.04 & 3.42 {\cisize[3.1, 3.8]} & 38.32 \\
+Shortcut-only (no text) & ours & 10.75 {\cisize[9.2, 12.4]} & 58.35 & 23.54 & 11.74 & 11.40 & 4.95 {\cisize[2.7, 7.5]} & 38.08 \\
+DCL-style & ours & 12.64 {\cisize[11.6, 13.7]} & 63.64 & 30.88 & 13.90 & -- & 3.01 {\cisize[1.8, 4.3]} & 38.12 \\
+Frozen MiniLM + MLP & ours & 20.02 {\cisize[18.5, 21.5]} & 68.45 & 31.43 & 23.84 & 22.94 & 1.96 {\cisize[1.0, 3.1]} & 33.88 \\
+\textbf{Fine-tuned, 14 encoders} & ours & 35.77 {\cisize[33.1, 38.2]} & 73.20 & 45.79 & 39.72 & 40.08 & 4.96 {\cisize[2.6, 7.6]} & 49.93 \\
+\bottomrule
+\end{tabular}\end{lrbox}\fitfinish
+\end{table*}
+
+\subsection{What the comparison shows}
+\textbf{Learners on the same features converge.} BR, ECC and RAkEL score 16.7 to 17.3 pair micro-F1 on the authors' file with overlapping intervals, and gradient-boosted trees 16.1; all are below the frozen-encoder MLP (20.02, interval 18.5--21.5). Modelling label correlations (chains, labelsets) does not help: the hard part is choosing modes from the text (Section~\ref{sec:shortcut}), not combining them. ML-kNN is far weaker (9.67), close to the no-text model, which suggests that nearest neighbours in this feature space are retrieved mostly by framework and agent name rather than by content. Every supervised learner is above every published zero-shot LLM row and above published DCL (Table~\ref{tab:aegis}), which supports the reading of Section~\ref{sec:shortcut} that those rows are weak references rather than evidence that the task is solved by supervised learning.
+
+\textbf{Validation scores can mislead even after deduplication.} Gradient-boosted trees reach 33.0 pair micro-F1 on validation (mean of five seeds) but only 16.1 on the authors' file, while the other learners lose about three to six points. The released validation split still shares queries with training (the corrected release keeps 13,505 query-level matches between its training and validation splits~\cite{aegisfix}), and trees fit task-specific cues that recur across faulty variants of one query. Model selection on such a validation split rewards memorisation, which is a second, query-level form of the leakage of Section~\ref{sec:leak}~\cite{leakkdd}.
+
+\textbf{Faulty agents do not look anomalous.} Both unsupervised rankers stay at the trivial floor on every file (6.97 and 7.16 against 6.47). On validation their agent-level AUC is 0.54 and 0.51, and the better sign is the one that ranks the \emph{least} deviant agent first. Injected faults are written to blend into the conversation, and natural faults are usually ordinary-looking messages that happen to be wrong, so the assumption behind anomaly-based RCA~\cite{iforest,gadsurvey}, that the root cause looks unusual, does not hold for LLM agents. Deviation from peers is useful only as one input to a trained model (the peer block, Section~\ref{sec:shapley}), not as an anomaly score on its own.
+
+\textbf{A recent lightweight attributor.} StepFinder (adapted) scores 8.06 pair micro-F1 on the authors' file, near the no-text model, but 5.01 on Who\&When with agent micro-F1 40.97, the highest Who\&When pair score of any supervised baseline and on a par with our all-blocks ensemble (4.96). Its sequence model, trained with a step-level objective, finds faulty agents in natural logs better than any learner on the frozen per-agent features (agent micro-F1 28.2 to 36.5), though below the fine-tuned ensemble (49.93), even though it is much weaker in-domain. We read this as a pointer that temporal structure transfers better than per-agent content, consistent with the Shapley analysis below, not as a ranking of the published system.
+
+\textbf{Transfer.} On Who\&When no baseline separates from the trivial floor and the no-text model by more than its interval: the best pair scores are StepFinder (5.01, 3.3--6.7), shortcut-only (4.95) and the ensemble (4.96). The negative transfer result of Section~\ref{sec:ww} is therefore not specific to our architecture; it holds for every learner family we tried.
+
+\subsection{Re-evaluation on the authors' corrected subset}\label{sec:reeval}
+Table~\ref{tab:reeval} scores our models on the 477-record subset that the benchmark's authors released for models trained on the old split~\cite{aegisfix}. It is the Hugging Face test file without the 123 records whose conversations occur in the old training split, the same records we remove from training in the deduplicated protocol. A frozen-encoder model trained on the released data, duplicates included, scores 33.06 pair micro-F1 on the full Hugging Face file but 24.14 (22.2--26.1) on the subset, within the interval of the same model trained without the duplicates (22.94, 21.3--24.6). Almost all of its 9.4-point advantage on the full file therefore comes from the 123 duplicated records, which is the effect we report in Table~\ref{tab:leak}, now measured on a subset defined by the benchmark's authors rather than by us. The deduplicated ensemble keeps its score (40.08 against 39.72), as it should if it does not rely on the duplicates.
+
+\begin{table}[t]
+\caption{Authors' 477-record re-evaluation subset (Hugging Face test file minus the 123 records duplicated in the old training split). Micro-F1 (\%) with 95\% intervals; frozen rows are five seeds, the ensemble three head seeds. ``Released'' trains on the old released split with the duplicates.}
+\label{tab:reeval}
+\centering\footnotesize\setlength{\tabcolsep}{2pt}
+\begin{lrbox}{\fitbox}\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Model & HF file, pair & 477 subset, pair & 477 agent & 477 error \\
+\midrule
+Trivial floor & 7.35 & 7.04 {\cisize[6.8, 7.2]} & 66.23 & 26.25 \\
+Shortcut-only, dedup. & 11.98 & 11.40 {\cisize[9.8, 13.0]} & 67.86 & 21.93 \\
+Content-only, dedup. & 18.70 & 18.14 {\cisize[16.8, 19.6]} & 73.98 & 30.85 \\
+Frozen MLP, released & 33.06 & 24.14 {\cisize[22.2, 26.1]} & 75.87 & 31.59 \\
+Frozen MLP, dedup. & 23.62 & 22.94 {\cisize[21.3, 24.6]} & 79.34 & 32.28 \\
+\textbf{Fine-tuned, 14 enc., dedup.} & 39.72 & 40.08 {\cisize[37.3, 42.8]} & 83.31 & 46.49 \\
+\bottomrule
+\end{tabular}\end{lrbox}\fitfinish
+\end{table}
+
+\subsection{What each input block contributes}\label{sec:shapley}
+The masks of Table~\ref{tab:shortcut} remove one block at a time, so they do not say how a score divides among blocks that interact. Following the game-theoretic view of~\cite{strumbelj}, we treat the input blocks as players and the pair micro-F1 of a model trained on a subset of blocks as the value of that coalition, and compute exact Shapley values (Table~\ref{tab:shapley}). For the frozen-encoder model all 15 non-empty subsets of the four blocks were trained (three seeds each), with the trivial floor as the value of the empty set, so the values add up to the full model's gain over the floor. For the ensemble the two maskable blocks (name and peer) are the players and the four test-time masks give the coalition values.
+
+\begin{table}[t]
+\caption{Shapley decomposition of pair micro-F1 (percentage points) over input blocks. Frozen model: coalition values from retraining on every subset of blocks (3 seeds); the values sum to full minus floor. Ensemble: two players, coalition values from the four masks of Table~\ref{tab:gridci}.}
+\label{tab:shapley}
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{lrbox}{\fitbox}\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & Content & Name & Framework & Counts & Peer & Full $-$ floor \\
+\midrule
+Frozen, authors' file & +9.97 & +3.28 & $-$1.28 & +1.38 & -- & 19.83 $-$ 6.47 \\
+Frozen, HF file & +11.89 & +3.75 & $-$1.04 & +1.53 & -- & 23.48 $-$ 7.35 \\
+Frozen, Who\&When & $-$1.56 & $-$1.00 & $-$0.49 & +1.12 & -- & 1.49 $-$ 3.42 \\
+\midrule
+Ensemble, authors' file & -- & +0.89 & -- & -- & +3.04 & 35.77 $-$ 31.84 \\
+Ensemble, Who\&When & -- & +0.82 & -- & -- & $-$0.63 & 4.96 $-$ 4.77 \\
+\bottomrule
+\end{tabular}\end{lrbox}\fitfinish
+\end{table}
+
+In-domain, the content block earns most of the frozen model's gain (+9.97 of 13.36 points on the authors' file), agent names +3.28 and counts +1.38, and the framework one-hot is slightly harmful once the other blocks are present. On Who\&When the picture reverses: content and names have negative Shapley values, and only the turn-count block helps (+1.12). This is why the frozen full model falls below the floor on Who\&When while the no-text model does not (Table~\ref{tab:shortcut}): what the text block learned on injected failures points the wrong way on natural ones. In the ensemble, the peer block carries the in-domain signal (+3.04 against +0.89 for names), and on Who\&When neither block has an effect outside the noise of Table~\ref{tab:paired}.
+
 \section{Transfer to Who\&When}\label{sec:ww}
 Table~\ref{tab:ww} gives the results on 184 natural failures. The frozen model with all blocks scores \wwFullPair{} pair micro-F1, at or below the floor (\floorWW), while the shortcut-only model scores \wwShortPair. The fine-tuned ensemble with all blocks reaches \wwAllNo{} (\wwAllNoLo--\wwAllNoHi), whose interval overlaps the shortcut-only model's. The published o3 row is \pubOthreeWW{} pair and \pubOthreeWWagent{} agent micro-F1.
 
@@ -689,15 +803,45 @@ The earlier query-disjoint study (Table~\ref{tab:legacygrid}) found that shift r
 \toprule
 Protocol & on / on & on / off & off / on & off / off \\
 \midrule
-Earlier (query-disjoint) & \textbf{+2.68 {\scriptsize[+0.19, +5.04]}} & +1.32 {\scriptsize[-0.34, +2.93]} & \textbf{-1.63 {\scriptsize[-3.36, -0.12]}} & -1.09 {\scriptsize[-2.51, +0.26]} \\
-Full released (duplicates) & +1.64 {\scriptsize[-1.44, +4.63]} & +2.40 {\scriptsize[-0.42, +5.24]} & +0.95 {\scriptsize[-1.12, +2.95]} & \textbf{+2.46 {\scriptsize[+0.39, +4.58]}} \\
-Dedup. (this paper) & +0.19 {\scriptsize[-1.56, +1.88]} & \textbf{+4.51 {\scriptsize[+1.78, +7.22]}} & -0.93 {\scriptsize[-3.05, +1.16]} & +1.91 {\scriptsize[-0.16, +3.92]} \\
+Earlier (query-disjoint) & \textbf{+2.68 {\cisize[+0.19, +5.04]}} & +1.32 {\cisize[-0.34, +2.93]} & \textbf{-1.63 {\cisize[-3.36, -0.12]}} & -1.09 {\cisize[-2.51, +0.26]} \\
+Full released (duplicates) & +1.64 {\cisize[-1.44, +4.63]} & +2.40 {\cisize[-0.42, +5.24]} & +0.95 {\cisize[-1.12, +2.95]} & \textbf{+2.46 {\cisize[+0.39, +4.58]}} \\
+Dedup. (this paper) & +0.19 {\cisize[-1.56, +1.88]} & \textbf{+4.51 {\cisize[+1.78, +7.22]}} & -0.93 {\cisize[-3.05, +1.16]} & +1.91 {\cisize[-0.16, +3.92]} \\
 \midrule
-Dedup. minus earlier & -2.49 {\scriptsize[-4.65, -0.22]} & +3.20 {\scriptsize[+0.59, +5.92]} & -- & -- \\
-Dedup. minus full released & -1.45 {\scriptsize[-4.70, +1.77]} & +2.12 {\scriptsize[-0.71, +5.01]} & -- & -- \\
+Dedup. minus earlier & -2.49 {\cisize[-4.65, -0.22]} & +3.20 {\cisize[+0.59, +5.92]} & -- & -- \\
+Dedup. minus full released & -1.45 {\cisize[-4.70, +1.77]} & +2.12 {\cisize[-0.71, +5.01]} & -- & -- \\
 \bottomrule
 \end{tabular}\end{lrbox}\fitfinish
 \end{table*}
+
+
+\subsection{Why label shift helps only sometimes: estimators, calibration and an oracle}\label{sec:shiftcmp}
+Label-shift correction rests on two things we had not tested: that the estimated target prior is close to the true one, and that the model is calibrated~\cite{alexandari,guo}. Table~\ref{tab:shiftcmp} compares the EM estimator we use~\cite{saerens} with black-box shift estimation (BBSE~\cite{bbse}, a soft confusion matrix from AEGIS validation solved by non-negative least squares) and with EM after bias-corrected temperature scaling fitted on AEGIS validation (BCTS-EM~\cite{alexandari}). All three read only unlabelled Who\&When inputs. As a diagnostic, not a method, we also plug in the true Who\&When mode prior (oracle); it shows how much a perfect prior estimate would be worth with the same weighting and thresholds.
+
+% generated from aegis/results/shift_methods.json; do not edit by hand
+\begin{table*}[t]
+\caption{Label-shift estimators on Who\&When (14-encoder ensemble, 3 head seeds, AEGIS-tuned thresholds). Pair micro-F1 (\%) and, in brackets, the paired gain over no correction; bold: its 10,000-resample 95\% record-level interval excludes zero (intervals in \texttt{aegis/results/shift\_methods.json}). ``Oracle'' uses the true Who\&When mode prior and is an upper bound for prior correction, not a method. Lower part: L1 distance between each estimated prior and the true Who\&When prior (``source'': the uncorrected AEGIS prior). $^\dagger$ post hoc mask.}
+\label{tab:shiftcmp}
+\centering\footnotesize\setlength{\tabcolsep}{2.5pt}
+\begin{lrbox}{\fitbox}\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Name / peer & No shift & EM~\cite{saerens} & BBSE~\cite{bbse} & BCTS-EM~\cite{alexandari} & Oracle prior \\
+\midrule
+on / on & 4.96 & 5.14 (+0.19) & 4.07 (-0.89) & 5.06 (+0.11) & \textbf{10.77 (+5.82)} \\
+on / off$^\dagger$ & 6.16 & \textbf{10.68 (+4.51)} & \textbf{9.01 (+2.85)} & \textbf{9.69 (+3.52)} & \textbf{12.97 (+6.80)} \\
+off / on & 4.71 & 3.78 (-0.93) & 3.38 (-1.34) & 3.58 (-1.13) & \textbf{8.66 (+3.95)} \\
+off / off & 4.77 & 6.67 (+1.91) & 6.69 (+1.92) & 6.94 (+2.17) & \textbf{8.47 (+3.71)} \\
+\midrule
+L1 to true prior & Source & EM & BBSE & BCTS-EM & \\
+\midrule
+on / on & 0.97 & 1.41 & 1.50 & 1.45 & -- \\
+on / off$^\dagger$ & 0.97 & 1.03 & 1.24 & 1.18 & -- \\
+off / on & 0.97 & 1.62 & 1.74 & 1.69 & -- \\
+off / off & 0.97 & 1.17 & 1.45 & 1.15 & -- \\
+\bottomrule
+\end{tabular}\end{lrbox}\fitfinish
+\end{table*}
+
+Three findings follow. First, the correction itself is sound: with the true prior, pair micro-F1 rises under every mask, by +3.71 to +6.80 points, and every one of these intervals excludes zero. Second, the estimates are the problem: under every mask, every estimator moves the prior \emph{further} from the truth than no correction at all (L1 1.03 to 1.74 against 0.97). BBSE is never better than EM by more than 0.02 pair points and its prior is always further off, and calibrating first (BCTS-EM) changes little. Third, calibration fails across the shift: expected calibration error of the faulty-agent probability is 0.022 on AEGIS validation but 0.155 on Who\&When, and that of the mode probabilities of faulty agents 0.008 against 0.058. Calibration fitted on injected failures does not carry over, so $P(\text{text}\mid\text{mode})$ is not stable between the two benchmarks and the label-shift assumption is violated. The name-on/peer-off gain of Section~\ref{sec:ww} is therefore best read as a lucky interaction between a biased prior estimate and one mask, which explains why it changes across training configurations (Table~\ref{tab:shiftgain}). A small labelled sample of natural failures, used only to estimate the mode prior, would be worth up to the oracle gain.
 
 \section{Robustness, Sensitivity and Cost}\label{sec:robust}
 The record-level intervals above ignore head-seed variation and do not test the gaps formally, and the headline rows use a single threshold rule. Here we add those checks, working from the saved ensemble probabilities (three head seeds, 14 encoders). None of them changes a headline number.
@@ -724,7 +868,7 @@ Who\&When, on / off & yes & 10.68 $\pm$ 2.18 & 51.27 $\pm$ 2.25 & 23.12 $\pm$ 3.
 \end{tabular}\end{lrbox}\fitfinish
 \end{table}
 
-\textbf{Paired tests.} Table~\ref{tab:paired} compares configurations on identical records. In-domain, using both blocks beats hiding both by \ptAEallNeither{} pair points (\ptAEallNeitherLo{} to \ptAEallNeitherHi) and beats hiding only the name block by \ptAEallNames, so name and peer features carry real in-domain signal; the difference to hiding only the peer block is not distinguishable from zero. On Who\&When, no pair of masks without shift differs reliably. Shift changes the name-on/peer-off mask by \sgDdOF{} (Wilcoxon $p$ \ptWWnameShiftP) and is indistinguishable from zero for the other three. That mask with shift is above the all-blocks no-shift row by \ptWWnameShiftVsAll{} (\ptWWnameShiftVsAllLo{} to \ptWWnameShiftVsAllHi). The bootstrap and Wilcoxon tests agree throughout. The ten comparisons were chosen after the masks had been scored and the mask itself was chosen post hoc, so these $p$-values do not make the result confirmatory, even though its $p$-value clears a Bonferroni level for ten tests.
+\textbf{Paired tests.} Table~\ref{tab:paired} compares configurations on identical records. In-domain, using both blocks beats hiding both by \ptAEallNeither{} pair points (\ptAEallNeitherLo{} to \ptAEallNeitherHi) and beats hiding only the peer block by \ptAEallNames, so the peer features carry real in-domain signal; the difference to hiding only the name block (+0.84) is not distinguishable from zero. On Who\&When, no pair of masks without shift differs reliably. Shift changes the name-on/peer-off mask by \sgDdOF{} (Wilcoxon $p$ \ptWWnameShiftP) and is indistinguishable from zero for the other three. That mask with shift is above the all-blocks no-shift row by \ptWWnameShiftVsAll{} (\ptWWnameShiftVsAllLo{} to \ptWWnameShiftVsAllHi). The bootstrap and Wilcoxon tests agree throughout. The ten comparisons were chosen after the masks had been scored and the mask itself was chosen post hoc, so these $p$-values do not make the result confirmatory, even though its $p$-value clears a Bonferroni level for ten tests.
 
 \begin{table*}[t]
 \caption{Paired tests on the same records (pair micro-F1 difference, percentage points; 10,000-resample record-level bootstrap interval; two-sided Wilcoxon signed-rank test on per-record pair F1 averaged over head seeds). Authors' file: 600 records; Who\&When: 184. Ten tests are shown, so a Bonferroni level is 0.005.}
@@ -734,16 +878,16 @@ Who\&When, on / off & yes & 10.68 $\pm$ 2.18 & 51.27 $\pm$ 2.25 & 23.12 $\pm$ 3.
 \toprule
 Comparison & Difference [95\% interval] & Wilcoxon $p$ \\
 \midrule
-Authors' file: on/on minus off/off & \textbf{+3.93 {\scriptsize[+2.54, +5.34]}} & $<$0.001 \\
-Authors' file: on/on minus off/on & \textbf{+3.00 {\scriptsize[+1.93, +4.11]}} & $<$0.001 \\
-Authors' file: on/on minus on/off & +0.84 {\scriptsize[-0.05, +1.78]} & 0.212 \\
-Who\&W.: on/on minus off/off, no shift & +0.19 {\scriptsize[-1.51, +1.94]} & 0.575 \\
-Who\&W.: shift minus no shift, on/on & +0.19 {\scriptsize[-1.51, +1.84]} & 0.566 \\
-Who\&W.: shift minus no shift, on/off & \textbf{+4.51 {\scriptsize[+1.71, +7.25]}} & $<$0.001 \\
-Who\&W.: shift minus no shift, off/on & -0.93 {\scriptsize[-3.07, +1.07]} & 0.289 \\
-Who\&W.: shift minus no shift, off/off & +1.91 {\scriptsize[-0.18, +3.88]} & 0.190 \\
-Who\&W.: on/off + shift minus on/on no shift & \textbf{+5.72 {\scriptsize[+2.74, +8.58]}} & $<$0.001 \\
-Who\&W.: on/off + shift minus off/off no shift & \textbf{+5.91 {\scriptsize[+3.29, +8.48]}} & $<$0.001 \\
+Authors' file: on/on minus off/off & \textbf{+3.93 {\cisize[+2.54, +5.34]}} & $<$0.001 \\
+Authors' file: on/on minus on/off & \textbf{+3.00 {\cisize[+1.93, +4.11]}} & $<$0.001 \\
+Authors' file: on/on minus off/on & +0.84 {\cisize[-0.05, +1.78]} & 0.212 \\
+Who\&W.: on/on minus off/off, no shift & +0.19 {\cisize[-1.51, +1.94]} & 0.575 \\
+Who\&W.: shift minus no shift, on/on & +0.19 {\cisize[-1.51, +1.84]} & 0.566 \\
+Who\&W.: shift minus no shift, on/off & \textbf{+4.51 {\cisize[+1.71, +7.25]}} & $<$0.001 \\
+Who\&W.: shift minus no shift, off/on & -0.93 {\cisize[-3.07, +1.07]} & 0.289 \\
+Who\&W.: shift minus no shift, off/off & +1.91 {\cisize[-0.18, +3.88]} & 0.190 \\
+Who\&W.: on/off + shift minus on/on no shift & \textbf{+5.72 {\cisize[+2.74, +8.58]}} & $<$0.001 \\
+Who\&W.: on/off + shift minus off/off no shift & \textbf{+5.91 {\cisize[+3.29, +8.48]}} & $<$0.001 \\
 \bottomrule
 \end{tabular}\end{lrbox}\fitfinish
 \end{table*}
@@ -986,8 +1130,9 @@ RQ & Outcome & Evidence \\
 RQ1 & Supported & Duplicates inflate pair micro-F1 by \dropAE--\dropHF{} points; shortcut-only \shortAEpair{} against floor \floorAE \\
 RQ2 & Partly supported & Pair \ensAEpair{} and error \ensAEerror{} above published Aegis-SFT; agent \ensAEagent{} below \pubSFTagent \\
 RQ3 & Large gap & \ensAEpair{} in-domain against \wwAllNo{} on Who\&W.; block masks stay within intervals of one another except one post hoc mask \\
-RQ4 & Conditional & Shift gain \sgDdOF{} (paired interval excludes zero) with the peer block hidden (post hoc), \sgDdOO{} with all blocks; the pattern differs across training configurations \\
+RQ4 & Conditional, explained & Shift gain \sgDdOF{} with the peer block hidden (post hoc), \sgDdOO{} with all blocks; estimated priors are further from the truth than no correction, calibration breaks across the shift, and the true prior would help under every mask \\
 RQ5 & Not supported (earlier study) & Adversary lowers AEGIS pair by 7--10; judge adds nothing in two studies \\
+RQ6 & Supported & Five multi-label learners at 9.7--17.3 pair, below the frozen MLP (20.02); anomaly and random-walk rankers at the floor; StepFinder (adapted) 8.06 in-domain, 5.01 on Who\&W.; no shift estimator beats EM, oracle prior +3.7 to +6.8 \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -999,7 +1144,9 @@ The released AEGIS files contain verbatim duplicates, and a model that never rea
 
 \textbf{RQ2.} The ensemble is better than the published rows at pair and error level and worse at agent level. Pair and error micro-F1 reward choosing the right modes, while agent micro-F1 rewards finding the faulty agent, where a 14B generative model has the advantage. The breakdown by group also shows that the average hides large differences, so one headline number is not enough for a tool used on one framework at a time.
 
-\textbf{RQ3 and RQ4.} On natural failures the all-blocks ensemble sits at the level of the no-text model, and the gap between \ensAEpair{} in-domain and \wwAllNo{} on Who\&When is large however the intervals are read. Hiding the peer block and applying label shift gives the best Who\&When numbers we measured, including \wwNameShiftErr{} error micro-F1 against \pubOthreeWWerr{} for the published o3 row. We hold this result back for three reasons: the mask was chosen after seeing Who\&When, it is the only mask whose paired gain excludes zero, and the all-blocks gain of the earlier study (\sgOldOO{}) shrank in the deduplicated run (\sgDdOO{}). The safest reading is that the effect of label shift depends on how the model was trained, and we cannot yet say why.
+\textbf{RQ3 and RQ4.} On natural failures the all-blocks ensemble sits at the level of the no-text model, and the gap between \ensAEpair{} in-domain and \wwAllNo{} on Who\&When is large however the intervals are read. Hiding the peer block and applying label shift gives the best Who\&When numbers we measured, including \wwNameShiftErr{} error micro-F1 against \pubOthreeWWerr{} for the published o3 row. We hold this result back for three reasons: the mask was chosen after seeing Who\&When, it is the only mask whose paired gain excludes zero, and the all-blocks gain of the earlier study (\sgOldOO{}) shrank in the deduplicated run (\sgDdOO{}). Section~\ref{sec:shiftcmp} now says why: the correction works when the prior is right (oracle gains of +3.7 to +6.8 under every mask), but no estimator we tried, EM, BBSE or calibrated EM, recovers that prior, because the model's calibration does not survive the shift. The useful remedy is therefore a better prior, for instance from a small labelled sample of natural failures, rather than a different estimator.
+
+\textbf{RQ6.} Standard data-mining methods, run under our protocol, do not change these conclusions; they sharpen them. Five multi-label learners on the same features land within a few points of one another and below the frozen MLP, so the head is not the bottleneck; the text block is (Table~\ref{tab:shapley}). Anomaly-based root-cause ranking, a mainstay of RCA for online services~\cite{circa,reason}, fails here because a faulty LLM agent does not look unusual, and a recent lightweight attributor built for natural logs~\cite{stepfinder} transfers slightly better than per-agent learners but is weak in-domain. Validation scores of the most flexible learner (gradient-boosted trees) collapse on test, a query-level leakage that model selection inherits from the released validation split~\cite{leakkdd}. The benchmark authors' corrected subset~\cite{aegisfix} then confirms the duplicate effect from outside: a model trained with duplicates loses its advantage there.
 
 Injected and natural failures may differ in ways our data are consistent with: agent names and roles are specific to each dataset, the mode mix is skewed in natural logs, and injected logs carry framework styles that the natural set lacks. Block masks and label shift address the first two directly. We did not test whether the injector artefacts discussed in~\cite{audit1,audit2} show up in our features.
 
@@ -1027,7 +1174,7 @@ One framework at a time & Check the per-framework breakdown first & Pair micro-F
 \end{tabularx}
 \end{table}
 
-\textbf{A reporting checklist.} The audit suggests eight items that an attribution paper can report at little cost (Table~\ref{tab:check}). None needs new training; the first four need only the released files and a scorer.
+\textbf{A reporting checklist.} The audit suggests ten items that an attribution paper can report at little cost (Table~\ref{tab:check}). None needs new training; the first four need only the released files and a scorer.
 
 \begin{table}[t]
 \caption{Reporting checklist for failure-attribution results.}
@@ -1045,6 +1192,8 @@ One framework at a time & Check the per-framework breakdown first & Pair micro-F
 6 & Report record-level intervals & Who\&When has 184 records \\
 7 & Mark transductive and post hoc steps & Label shift reads target inputs; one mask was chosen post hoc \\
 8 & Report all three levels and macro-F1 & Agent-level can fall below published rows while pair rises \\
+9 & Run standard multi-label and anomaly baselines under the same protocol & Five learners land at 9.7--17.3 pair; anomaly rankers at the floor (Table~\ref{tab:comp}) \\
+10 & Select models on a query-disjoint validation split & Trees reach 33.0 on the released validation split and 16.1 on test \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -1054,8 +1203,8 @@ One framework at a time & Check the per-framework breakdown first & Pair micro-F
 \begin{enumerate}
 \item Who\&When has 184 records and is a single natural test set; intervals are wide, and claims concern this benchmark only. Who\&When mode labels come from an LLM mapping, so error-level numbers are weaker evidence than agent-level numbers.
 \item The peer-hidden label-shift result was selected after seeing Who\&When; the leave-one-framework-out check was run afterwards and did not separate the masks. Thresholds and early stopping use only AEGIS data. The three-seed intervals and the significance tests of Section~\ref{sec:robust} are paired over records but treat the head seeds as fixed, were run after the masks had been scored, and do not cover independently trained encoders.
-\item Label shift is transductive, and its assumptions (calibration, stable $P(\text{text}\mid\text{mode})$) are untested for our model.
-\item Published rows are copied as reported and were not reproduced; the published paper does not name its test file, so comparisons are against numbers on an unnamed file. We reproduced only two lighter baselines (Section~\ref{sec:repro}); the Qwen run used the Hugging Face file and a 4-bit model, DCL-style is not the published DCL, and we did not reproduce the 14B models or compare against other attribution methods (Section~\ref{sec:scope}).
+\item Label shift is transductive. Section~\ref{sec:shiftcmp} shows that its calibration assumption fails across the shift; we tested three estimators, not all that exist, and the oracle prior is a diagnostic that uses Who\&When labels.
+\item Published rows are copied as reported and were not reproduced; the published paper does not name its test file, so comparisons are against numbers on an unnamed file. We reproduced two lighter published baselines (Section~\ref{sec:repro}) and ran eight further methods ourselves (Section~\ref{sec:compare}); the Qwen run used the Hugging Face file and a 4-bit model, DCL-style is not the published DCL, StepFinder was adapted to MiniLM vectors and to agent and mode outputs and is not the published system, the baselines use frozen rather than fine-tuned features, and we did not reproduce the 14B models.
 \item Our novelty checks were limited to search results and to reading the related audits~\cite{audit1,audit2,catch} through a summarising tool (the first in full, the second in its main text, the third at abstract level). ``We did not find'' is not ``none exists''.
 \item Test duplicates were removed from our training data only, which may understate what training on the released data yields. The earlier query-disjoint studies were not re-run for this paper and used the Hugging Face file; they are reported as logged.
 \item Free Kaggle T4 GPUs were used and each fine-tuned encoder was trained once. Only two datasets and one encoder family were studied, we ran no scaling study over dataset size, and the cost figures of Section~\ref{sec:robust} are from one machine.
@@ -1064,24 +1213,27 @@ One framework at a time & Check the per-framework breakdown first & Pair micro-F
 \textbf{Future work.} We would most like to see natural failure sets with annotated modes at scale, shared prediction files so that published rows can be compared exactly, calibrated tests of label shift, and larger judges.
 
 \section{Conclusion}
-Trained on the published data minus test duplicates, a small fine-tuned ensemble beats the published pair and error rows on AEGIS-Bench. But the released files hold verbatim duplicates and inconsistent agent names, and a model that never reads the text already scores above several published rows. On natural failures the ensemble is no better than that no-text model. It improves only with a block mask we chose after the fact plus label-shift correction, and even that gain changes with how the model is trained. In an earlier study, adversarial framework removal and a frozen judge added nothing. Our advice to authors of attribution papers is to report a duplicate check, a trivial floor, a no-text baseline and the scoring rule for agent names beside every trained model.
+Trained on the published data minus test duplicates, a small fine-tuned ensemble beats the published pair and error rows on AEGIS-Bench. But the released files hold verbatim duplicates and inconsistent agent names, and a model that never reads the text already scores above several published rows. On natural failures the ensemble is no better than that no-text model. It improves only with a block mask we chose after the fact plus label-shift correction, and even that gain changes with how the model is trained. In an earlier study, adversarial framework removal and a frozen judge added nothing. Standard multi-label learners, anomaly and random-walk root-cause rankers and a recent lightweight attributor, all run under the same protocol, confirm the picture: none transfers to natural failures, and the anomaly assumption behind classical root-cause analysis does not hold for LLM agents. Label-shift correction would help if the mode prior were known, but no estimator recovers it because calibration breaks across the shift. The benchmark's authors have since released corrected splits, and on their re-evaluation subset a model trained with the duplicates loses its advantage. Our advice to authors of attribution papers is to report a duplicate check, a trivial floor, a no-text baseline, standard baselines run under the same protocol and the scoring rule for agent names beside every trained model.
 
 \backmatter
 
 \bmhead{Acknowledgements}
 The authors thank the Department of Computer Science and Engineering, Netaji Subhas University of Technology, for its support. Experiments used a CPU and free Kaggle GPU resources.
 
-\section*{Declarations}
+\section*{Statements and Declarations}
 
 \begin{itemize}
 \item \textbf{Funding.} The authors did not receive support from any organization for the submitted work.  % no funding received (confirmed by authors)
 \item \textbf{Competing interests.} The authors have no relevant financial or non-financial interests to disclose.  % authors to confirm before submission
 \item \textbf{Ethics approval and consent to participate.} Not applicable. The study uses public benchmark data and involves no human participants or animals.
-\item \textbf{Data availability.} The AEGIS-Bench data are public (Hugging Face dataset \texttt{Fancylalala/AEGIS}), and Who\&When is distributed in the benchmark authors' repository (\texttt{github.com/kfq20/Aegis}). All result files, logs and prediction dumps produced in this study are in the repository below.
+\item \textbf{Data availability.} The AEGIS-Bench data are public (Hugging Face dataset \texttt{Fancylalala/AEGIS}), and Who\&When is distributed in the benchmark authors' repository (\texttt{github.com/kfq20/Aegis}). The authors' test file used here is repository revision \texttt{18fecc5}; the corrected splits and the 477-record re-evaluation subset are the \texttt{split-fix-v1} revision of the Hugging Face dataset. All result files, logs and prediction dumps produced in this study are in the repository below.
 \item \textbf{Consent for publication.} Not applicable.
 \item \textbf{Materials availability.} Not applicable.
 \item \textbf{Code availability.} The code, result files, logs and probability dumps are available at \url{https://github.com/AryanM65/Failure-Attribution-in-Multi-Agent-LLM-Systems} and are archived on Zenodo (version v1.0.1) \cite{zenodo}.
 \item \textbf{Author contribution.} Aryan Mahajan carried out the transfer study on Who\&When, including the block-dropout masks, label-shift correction, paired tests and seed analysis (RQ3 and RQ4). Yogesh Kumar carried out the fine-tuning of the encoder ensemble and its comparison with the published rows (RQ2). Shubham Yadav carried out the duplicate and agent-name audit, the floor and no-text baselines, and the earlier adversarial-training and LLM-judge study (RQ1 and RQ5). Savita Yadav supervised the work and reviewed the manuscript. All authors read and approved the final manuscript.
+% Springer Nature policy: use of large language models beyond copy editing must be documented in the manuscript (LLMs cannot be listed as authors).
+% Uncomment and adapt if it applies:
+% \item \textbf{Use of AI tools.} An AI assistant was used to help implement the comparison baselines, run analyses and edit the text; the authors checked all code, results and text and take full responsibility for the content.
 \end{itemize}
 
 \begin{appendices}
@@ -1119,7 +1271,7 @@ Table~\ref{tab:pubfull} lists every published row we use, with micro and macro F
 For the judge studies, the gates, success criteria and scoring script were written to a pre-commit file before any test or Who\&When score was computed, and the final scoring script refuses to overwrite its output. A gate on the shortlist required recall at 5 of at least 1.5 times recall at 1 on AEGIS validation before any judge was run. The conversation (at most about 7,000 tokens, head and tail kept) is a shared prefix, so all candidates of a record share one cached prefix. Variants were plain, rag (retrieved labelled AEGIS examples in the prompt) and rand (random examples, a control). Study 2 ($k=12$) was committed after study 1 with a success bar fixed in advance: the headline Who\&When pair F1 had to exceed the model's with a paired interval that excludes zero, and the validation objective had to stay at least that of the shortlist model. Paired intervals use 10,000 bootstrap resamples over records. Retrieved examples hurt on Who\&When (pair 8.57 against 11.05 for the plain judge in study 1).
 
 \section{Steps to Reproduce the Deduplicated-Protocol Results}
-The steps below produce every number in Sections~\ref{sec:leak}--\ref{sec:ww}. (1)~Stage the released train and validation files, the Hugging Face test file, the authors' test file and Who\&When, together with the deduplicated id lists. (2)~Fine-tune the 14 MiniLM encoders with seeds 0 to 13, each with a 15\% early-stopping hold-out; each run exports the vectors of all 101,009 turn texts. (3)~Run the ensemble scorer, which trains three heads per encoder over the four masks, averages probabilities over encoders, tunes thresholds on validation, applies optional label shift to Who\&When only, and writes the result file with intervals. (4)~Run \texttt{aegis.scripts.shift\_paired}, which writes the paired label-shift intervals from the saved probability dumps. (5)~Run \texttt{aegis.scripts.robustness\_stats} (head-seed SDs, paired tests, threshold sensitivity), \texttt{aegis.scripts.name\_audit} (agent-name audit) and \texttt{aegis.scripts.ensemble\_size} (ensemble size and cost; about 10 minutes on a laptop CPU). (6)~Compile the paper. The scorer-parity test and the duplicate comparison need only the released files and run in seconds on a CPU. Fine-tuning needs a GPU; we used free Kaggle T4 sessions split over several accounts because of the two-concurrent-session limit, and kept each run's log as a research artefact.
+The steps below produce every number in Sections~\ref{sec:leak}--\ref{sec:ww}. (1)~Stage the released train and validation files, the Hugging Face test file, the authors' test file and Who\&When, together with the deduplicated id lists. (2)~Fine-tune the 14 MiniLM encoders with seeds 0 to 13, each with a 15\% early-stopping hold-out; each run exports the vectors of all 101,009 turn texts. (3)~Run the ensemble scorer, which trains three heads per encoder over the four masks, averages probabilities over encoders, tunes thresholds on validation, applies optional label shift to Who\&When only, and writes the result file with intervals. (4)~Run \texttt{aegis.scripts.shift\_paired}, which writes the paired label-shift intervals from the saved probability dumps. (5)~Run \texttt{aegis.scripts.robustness\_stats} (head-seed SDs, paired tests, threshold sensitivity), \texttt{aegis.scripts.name\_audit} (agent-name audit) and \texttt{aegis.scripts.ensemble\_size} (ensemble size and cost; about 10 minutes on a laptop CPU). (6)~Run \texttt{aegis.src.eval.venue\_baselines} (the eight comparison methods of Section~\ref{sec:compare}; counts are saved per seed and pooled, about 70 minutes on a two-core CPU; StepFinder is run with \texttt{SF\_VARIANT=native}), \texttt{aegis.scripts.reeval477} (Table~\ref{tab:reeval}), \texttt{aegis.scripts.shift\_methods} (Table~\ref{tab:shiftcmp}) and \texttt{aegis.scripts.block\_shapley} (Table~\ref{tab:shapley}). (7)~Compile the paper. The scorer-parity test and the duplicate comparison need only the released files and run in seconds on a CPU. Fine-tuning needs a GPU; we used free Kaggle T4 sessions split over several accounts because of the two-concurrent-session limit, and kept each run's log as a research artefact.
 
 \section*{Reproducibility}
 Every number in the abstract and tables is produced from committed result files. A provenance document in the repository maps each result to its script, command, log and ledger phase, and the fine-tuning logs of all 14 encoders and the scorer-parity test are included. Embeddings used downstream were recomputed locally.
@@ -1157,6 +1309,31 @@ Every number in the abstract and tables is produced from committed result files.
 \bibitem{sbert} Reimers N, Gurevych I (2019) Sentence-BERT: Sentence embeddings using Siamese BERT-networks. In: Proc. EMNLP, pp 3980--3990. https://doi.org/10.18653/v1/D19-1410
 \bibitem{qwen} Qwen Team (2024) Qwen2.5 technical report. arXiv:2412.15115. https://doi.org/10.48550/arXiv.2412.15115
 \bibitem{zenodo} Mahajan A, Kumar Y, Yadav S, Yadav S (2026) Code, results and logs for failure attribution in LLM-based multi-agent systems: an audit of AEGIS-Bench and transfer to natural failures (v1.0.1). Zenodo. https://doi.org/10.5281/zenodo.24353926
+\bibitem{aegisfix} Kong F, et al (2026) AEGIS corrected data splits (split-fix-v1) and historical re-evaluation subset with audit report. Hugging Face dataset Fancylalala/AEGIS, revision split-fix-v1; GitHub kfq20/AEGIS, commit a945d06 (December 2026)
+\bibitem{stepfinder} Zhu T, Wu Y, Jin W, Li Y, Huang G (2026) StepFinder: A temporal semantic framework for failure attribution in multi-agent systems. In: Proc. 32nd ACM SIGKDD Conf. Knowledge Discovery and Data Mining (KDD '26). https://doi.org/10.1145/3770855.3817991
+\bibitem{chief} Wang Y, Wu W, Wang J, Wang Q (2026) From flat logs to causal graphs: Hierarchical failure attribution for LLM-based multi-agent systems. arXiv:2602.23701 (preprint)
+\bibitem{falat} FALAT: Tracing failures in LLM agent trajectories via dependency-guided search (2026) arXiv:2606.00765 (preprint)
+\bibitem{elephant} Chen M, Wang J, Mu F, Wang Y, et al (2026) Seeing the whole elephant: A benchmark for failure attribution in LLM-based multi-agent systems. arXiv:2604.22708 (preprint)
+\bibitem{mpbench} Rethinking failure attribution in multi-agent systems: A multi-perspective benchmark and evaluation (2026) arXiv:2603.25001 (preprint)
+\bibitem{circa} Li M, Li Z, Yin K, Nie X, Zhang W, Sui K, Pei D (2022) Causal inference-based root cause analysis for online service systems with intervention recognition. In: Proc. 28th ACM SIGKDD Conf. Knowledge Discovery and Data Mining (KDD '22), pp 3230--3240. https://doi.org/10.1145/3534678.3539041
+\bibitem{reason} Wang D, Chen Z, Ni J, Tong L, Wang Z, Fu Y, Chen H (2023) Interdependent causal networks for root cause localization. In: Proc. 29th ACM SIGKDD Conf. Knowledge Discovery and Data Mining (KDD '23), pp 5051--5060. https://doi.org/10.1145/3580305.3599849
+\bibitem{iforest} Liu FT, Ting KM, Zhou ZH (2008) Isolation forest. In: Proc. 8th IEEE Int. Conf. Data Mining (ICDM '08), pp 413--422. https://doi.org/10.1109/ICDM.2008.17
+\bibitem{iforestTKDD} Liu FT, Ting KM, Zhou ZH (2012) Isolation-based anomaly detection. ACM Trans Knowl Discov Data 6(1):3. https://doi.org/10.1145/2133360.2133363
+\bibitem{gadsurvey} Ma X, Wu J, Xue S, Yang J, Zhou C, Sheng QZ, Xiong H, Akoglu L (2023) A comprehensive survey on graph anomaly detection with deep learning. IEEE Trans Knowl Data Eng 35(12):12012--12038
+\bibitem{gadsurvey2} Qiao H, Tong H, An B, King I, Aggarwal C, Pang G (2025) Deep graph anomaly detection: A survey and new perspectives. IEEE Trans Knowl Data Eng. https://doi.org/10.1109/TKDE.2025.3581578
+\bibitem{mlreview} Zhang ML, Zhou ZH (2014) A review on multi-label learning algorithms. IEEE Trans Knowl Data Eng 26(8):1819--1837. https://doi.org/10.1109/TKDE.2013.39
+\bibitem{rakel} Tsoumakas G, Katakis I, Vlahavas I (2011) Random k-labelsets for multilabel classification. IEEE Trans Knowl Data Eng 23(7):1079--1089. https://doi.org/10.1109/TKDE.2010.164
+\bibitem{cc} Read J, Pfahringer B, Holmes G, Frank E (2011) Classifier chains for multi-label classification. Mach Learn 85(3):333--359
+\bibitem{mlknn} Zhang ML, Zhou ZH (2007) ML-KNN: A lazy learning approach to multi-label learning. Pattern Recognit 40(7):2038--2048
+\bibitem{lgbm} Ke G, Meng Q, Finley T, Wang T, Chen W, Ma W, Ye Q, Liu TY (2017) LightGBM: A highly efficient gradient boosting decision tree. In: Adv. NeurIPS 30
+\bibitem{leakkdd} Kaufman S, Rosset S, Perlich C (2011) Leakage in data mining: Formulation, detection, and avoidance. In: Proc. 17th ACM SIGKDD Int. Conf. Knowledge Discovery and Data Mining (KDD '11), pp 556--563. https://doi.org/10.1145/2020408.2020496
+\bibitem{leaktkdd} Kaufman S, Rosset S, Perlich C, Stitelman O (2012) Leakage in data mining: Formulation, detection, and avoidance. ACM Trans Knowl Discov Data 6(4):15. https://doi.org/10.1145/2382577.2382579
+\bibitem{contam} Xu C, Guan S, Greene D, Kechadi MT (2024) Benchmark data contamination of large language models: A survey. arXiv:2406.04244
+\bibitem{drift} Lu J, Liu A, Dong F, Gu F, Gama J, Zhang G (2019) Learning under concept drift: A review. IEEE Trans Knowl Data Eng 31(12):2346--2363. https://doi.org/10.1109/TKDE.2018.2876857
+\bibitem{dg} Wang J, Lan C, Liu C, Ouyang Y, Qin T, Lu W, Chen Y, Zeng W, Yu PS (2023) Generalizing to unseen domains: A survey on domain generalization. IEEE Trans Knowl Data Eng 35(8):8052--8072
+\bibitem{bbse} Lipton ZC, Wang YX, Smola AJ (2018) Detecting and correcting for label shift with black box predictors. In: Proc. ICML
+\bibitem{dwlr} Li J, Yang Y, Chen Y, Zhang J, Lai Z, Pan L (2024) DWLR: Domain adaptation under label shift for wearable sensor. In: Proc. 33rd Int. Joint Conf. Artificial Intelligence (IJCAI-24), pp 4425--4433. https://doi.org/10.24963/ijcai.2024/489
+\bibitem{strumbelj} \v{S}trumbelj E, Kononenko I (2014) Explaining prediction models and individual predictions with feature contributions. Knowl Inf Syst 41(3):647--665. https://doi.org/10.1007/s10115-013-0679-x
 \end{thebibliography}
 
 \end{document}
