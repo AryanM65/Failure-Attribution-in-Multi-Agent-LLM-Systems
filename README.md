@@ -29,8 +29,7 @@ aegis/
                   name_audit, reeval477, shift_methods, block_shapley, ...)
   results/        result JSON, logs, prediction and probability dumps
   tests/          unit tests incl. scorer parity with the authors' evaluate.py
-paper/            manuscript and cover letter (PDF)
-Failure_attribution_AEGIS-Bench_audit.tex   manuscript source (Springer Nature sn-jnl class)
+paper/            manuscript source (.tex, Springer Nature sn-jnl class), compiled PDF and cover letter
 ```
 
 ## Data
