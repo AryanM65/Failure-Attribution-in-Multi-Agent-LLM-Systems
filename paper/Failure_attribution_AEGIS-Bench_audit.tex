@@ -1,8 +1,9 @@
-\documentclass[pdflatex,sn-basic,Numbered]{sn-jnl}
+\documentclass[pdflatex,sn-basic,Numbered,iicol]{sn-jnl}
 \usepackage{graphicx}
 \usepackage{multirow}
 \usepackage{amsmath,amssymb,amsfonts}
-\usepackage{booktabs,tabularx,array,url}
+\usepackage{booktabs,tabularx,array}
+\usepackage{xurl}
 \usepackage[title]{appendix}
 \usepackage{pgfplots,tikz}
 \newcommand{\cisize}{\fontsize{6}{7}\selectfont}% interval text in tables; sn-jnl's \scriptsize is larger than \footnotesize
@@ -203,7 +204,7 @@
 % sn-jnl wraps every table in threeparttable, which breaks boxing a tabular; use the plain float (no table footnotes are used here)
 \renewenvironment{table}[1][]{\begin{tableorg}[#1]\centering}{\end{tableorg}}
 \newsavebox{\fitbox}
-\newcommand{\fitfinish}{\ifdim\wd\fitbox>\textwidth\resizebox{\textwidth}{!}{\usebox{\fitbox}}\else\usebox{\fitbox}\fi}
+\newcommand{\fitfinish}{\ifdim\wd\fitbox>\linewidth\resizebox{\linewidth}{!}{\usebox{\fitbox}}\else\usebox{\fitbox}\fi}
 
 \begin{document}
 
@@ -365,9 +366,10 @@ A pair $(a,m)$ is output when $p_a\ge t_a$ and $p_{a,m}\ge t_m$, with both globa
 
 \subsection{Label-shift correction}
 Let $\pi_s$ be the training mode prior. For a record $r$ define a raw mode distribution $q_r(m)\propto\sum_a p_a p_{a,m}$ from the model's own predictions. Following Saerens et al.~\cite{saerens}, we estimate the target prior $\hat\pi$ by EM on the unlabelled target records. Starting from $\hat\pi=\pi_s$ we iterate
-\begin{equation}
-q'_r(m)=\frac{\hat\pi_m/\pi_{s,m}\,q_r(m)}{\sum_{m'}\hat\pi_{m'}/\pi_{s,m'}\,q_r(m')},\quad \hat\pi_m\leftarrow\frac1{|R|}\sum_r q'_r(m)
-\end{equation}
+\begin{align}
+q'_r(m)&=\frac{\hat\pi_m/\pi_{s,m}\,q_r(m)}{\sum_{m'}\hat\pi_{m'}/\pi_{s,m'}\,q_r(m')},\\
+\hat\pi_m&\leftarrow\frac1{|R|}\sum_r q'_r(m)
+\end{align}
 until $\hat\pi$ stops changing. The final weights $\hat\pi_m/\pi_{s,m}$ are normalised to mean one, clipped so that probabilities stay at most 1, and multiply each mode probability before decoding with the unchanged AEGIS-tuned thresholds. The method assumes calibrated predictions~\cite{alexandari,guo} and an unchanged $P(\text{text}\mid\text{mode})$. It is \emph{transductive}: it reads the unlabelled Who\&When inputs, though never their labels.
 
 \subsection{Earlier-study components}
@@ -375,6 +377,7 @@ The earlier study (Section~\ref{sec:legacy}) also used framework-adversarial tra
 
 \begin{figure}[t]
 \centering
+\resizebox{\columnwidth}{!}{%
 \begin{tikzpicture}[node distance=3mm,box/.style={draw,rounded corners,align=center,font=\scriptsize,minimum height=7mm,inner sep=2pt}]
 \node[box] (a) {Failed\\trajectory};
 \node[box,right=of a] (b) {MiniLM\\encoder};
@@ -385,7 +388,7 @@ The earlier study (Section~\ref{sec:legacy}) also used framework-adversarial tra
 \node[box,below=5mm of c,dashed] (f) {Block-dropout\\(train and test masks)};
 \node[box,below=5mm of e,dashed] (g) {Label shift\\(unlabelled target)};
 \draw[-{Stealth}] (f)--(c);\draw[-{Stealth}] (g)--(e);
-\end{tikzpicture}
+\end{tikzpicture}}
 \caption{Pipeline. Per-agent blocks (content, name, framework, peer, counts) feed an MLP head and a threshold decoder tuned on AEGIS validation. Block masks act on the blocks; label shift reweights mode probabilities before decoding}
 \label{fig:pipe}
 \end{figure}
@@ -728,7 +731,7 @@ Frozen MiniLM + MLP & ours & 20.02 {\cisize[18.5, 21.5]} & 68.45 & 31.43 & 23.84
 \subsection{Re-evaluation on the authors' corrected subset}\label{sec:reeval}
 Table~\ref{tab:reeval} scores our models on the 477-record subset that the benchmark's authors released for models trained on the old split~\cite{aegisfix}. It is the Hugging Face test file without the 123 records whose conversations occur in the old training split, the same records we remove from training in the deduplicated protocol. A frozen-encoder model trained on the released data, duplicates included, scores 33.06 pair micro-F1 on the full Hugging Face file but 24.14 (22.2--26.1) on the subset, within the interval of the same model trained without the duplicates (22.94, 21.3--24.6). Almost all of its 9.4-point advantage on the full file therefore comes from the 123 duplicated records, which is the effect we report in Table~\ref{tab:leak}, now measured on a subset defined by the benchmark's authors rather than by us. The deduplicated ensemble keeps its score (40.08 against 39.72), as it should if it does not rely on the duplicates.
 
-\begin{table}[t]
+\begin{table*}[t]
 \caption{Authors' 477-record re-evaluation subset (Hugging Face test file minus the 123 records duplicated in the old training split). Micro-F1 (\%) with 95\% intervals; frozen rows are five seeds, the ensemble three head seeds. ``Released'' trains on the old released split with the duplicates.}
 \label{tab:reeval}
 \centering\footnotesize\setlength{\tabcolsep}{2pt}
@@ -744,12 +747,12 @@ Frozen MLP, dedup. & 23.62 & 22.94 {\cisize[21.3, 24.6]} & 79.34 & 32.28 \\
 \textbf{Fine-tuned, 14 enc., dedup.} & 39.72 & 40.08 {\cisize[37.3, 42.8]} & 83.31 & 46.49 \\
 \bottomrule
 \end{tabular}\end{lrbox}\fitfinish
-\end{table}
+\end{table*}
 
 \subsection{What each input block contributes}\label{sec:shapley}
 The masks of Table~\ref{tab:shortcut} remove one block at a time, so they do not say how a score divides among blocks that interact. Following the game-theoretic view of~\cite{strumbelj}, we treat the input blocks as players and the pair micro-F1 of a model trained on a subset of blocks as the value of that coalition, and compute exact Shapley values (Table~\ref{tab:shapley}). For the frozen-encoder model all 15 non-empty subsets of the four blocks were trained (three seeds each), with the trivial floor as the value of the empty set, so the values add up to the full model's gain over the floor. For the ensemble the two maskable blocks (name and peer) are the players and the four test-time masks give the coalition values.
 
-\begin{table}[t]
+\begin{table*}[t]
 \caption{Shapley decomposition of pair micro-F1 (percentage points) over input blocks. Frozen model: coalition values from retraining on every subset of blocks (3 seeds); the values sum to full minus floor. Ensemble: two players, coalition values from the four masks of Table~\ref{tab:gridci}.}
 \label{tab:shapley}
 \centering\footnotesize\setlength{\tabcolsep}{3pt}
@@ -765,7 +768,7 @@ Ensemble, authors' file & -- & +0.89 & -- & -- & +3.04 & 35.77 $-$ 31.84 \\
 Ensemble, Who\&When & -- & +0.82 & -- & -- & $-$0.63 & 4.96 $-$ 4.77 \\
 \bottomrule
 \end{tabular}\end{lrbox}\fitfinish
-\end{table}
+\end{table*}
 
 In-domain, the content block earns most of the frozen model's gain (+9.97 of 13.36 points on the authors' file), agent names +3.28 and counts +1.38, and the framework one-hot is slightly harmful once the other blocks are present. On Who\&When the picture reverses: content and names have negative Shapley values, and only the turn-count block helps (+1.12). This is why the frozen full model falls below the floor on Who\&When while the no-text model does not (Table~\ref{tab:shortcut}): what the text block learned on injected failures points the wrong way on natural ones. In the ensemble, the peer block carries the in-domain signal (+3.04 against +0.89 for names), and on Who\&When neither block has an effect outside the noise of Table~\ref{tab:paired}.
 
@@ -1277,63 +1280,64 @@ The steps below produce every number in Sections~\ref{sec:leak}--\ref{sec:ww}. (
 Every number in the abstract and tables is produced from committed result files. A provenance document in the repository maps each result to its script, command, log and ledger phase, and the fine-tuning logs of all 14 encoders and the scorer-parity test are included. Embeddings used downstream were recomputed locally.
 \end{appendices}
 
+\sloppy
 \begin{thebibliography}{99}
-\bibitem{wu} Wu Q, Bansal G, Zhang J, Wu Y, Li B, et al (2023) AutoGen: Enabling next-gen LLM applications via multi-agent conversation. arXiv:2308.08155. https://doi.org/10.48550/arXiv.2308.08155
+\bibitem{wu} Wu Q, Bansal G, Zhang J, Wu Y, Li B, et al (2023) AutoGen: Enabling next-gen LLM applications via multi-agent conversation. arXiv:2308.08155. \url{https://doi.org/10.48550/arXiv.2308.08155}
 \bibitem{hong} Hong S, Zhuge M, Chen J, Zheng X, Cheng Y, et al (2024) MetaGPT: Meta programming for a multi-agent collaborative framework. In: Proc. ICLR
 \bibitem{du} Du Y, Li S, Torralba A, Tenenbaum JB, Mordatch I (2024) Improving factuality and reasoning in language models through multiagent debate. In: Proc. ICML
 \bibitem{qian} Qian C, Xie Z, Wang Y, Liu W, Zhu K, et al (2025) Scaling large language model-based multi-agent collaboration. In: Proc. ICLR
-\bibitem{mast} Cemri M, et al (2025) Why do multi-agent LLM systems fail? In: Adv. NeurIPS 38:135676--135729. https://doi.org/10.52202/085713-4082
-\bibitem{whowhen} Zhang S, et al (2025) Which agent causes task failures and when? On automated failure attribution of LLM multi-agent systems. In: Proc. ICML. arXiv:2505.00212. https://doi.org/10.48550/arXiv.2505.00212
-\bibitem{aegis} Kong F, et al (2026) Aegis: Automated error generation and attribution for multi-agent systems. In: Proc. ICLR. arXiv:2509.14295. https://doi.org/10.48550/arXiv.2509.14295
-\bibitem{agentracer} Zhang G, et al (2026) AgenTracer: Who is inducing failure in the LLM agentic systems? In: Proc. ICLR. arXiv:2509.03312. https://doi.org/10.48550/arXiv.2509.03312
-\bibitem{correct} Yu Y, et al (2026) CORRECT: Condensed error recognition via knowledge transfer in multi-agent systems. In: Proc. ICML. arXiv:2509.24088. https://doi.org/10.48550/arXiv.2509.24088
+\bibitem{mast} Cemri M, et al (2025) Why do multi-agent LLM systems fail? In: Adv. NeurIPS 38:135676--135729. \url{https://doi.org/10.52202/085713-4082}
+\bibitem{whowhen} Zhang S, et al (2025) Which agent causes task failures and when? On automated failure attribution of LLM multi-agent systems. In: Proc. ICML. arXiv:2505.00212. \url{https://doi.org/10.48550/arXiv.2505.00212}
+\bibitem{aegis} Kong F, et al (2026) Aegis: Automated error generation and attribution for multi-agent systems. In: Proc. ICLR. arXiv:2509.14295. \url{https://doi.org/10.48550/arXiv.2509.14295}
+\bibitem{agentracer} Zhang G, et al (2026) AgenTracer: Who is inducing failure in the LLM agentic systems? In: Proc. ICLR. arXiv:2509.03312. \url{https://doi.org/10.48550/arXiv.2509.03312}
+\bibitem{correct} Yu Y, et al (2026) CORRECT: Condensed error recognition via knowledge transfer in multi-agent systems. In: Proc. ICML. arXiv:2509.24088. \url{https://doi.org/10.48550/arXiv.2509.24088}
 \bibitem{whenpro} Liu J, et al (2026) Who\&When Pro: Can LLMs really attribute failures in AI agents? In: Adv. NeurIPS (poster)
-\bibitem{audit1} Pal DU, Verma A, Sah C, Upadhyay A, Gupta H (2026) Can an injected-failure benchmark pick your monitor? A four-part validity audit for enterprise agent deployment. In: Adv. NeurIPS (poster). arXiv:2606.02494
-\bibitem{audit2} Xu T, Gao J (2026) Auditing failure attribution: Label predictability and judge behavior. arXiv:2610.17747. https://doi.org/10.48550/arXiv.2610.17747 (preprint)
-\bibitem{catch} Zhao Y (2026) CatchBench: When can an agent failure be caught? arXiv:2608.22808. https://doi.org/10.48550/arXiv.2608.22808 (preprint)
+\bibitem{audit1} Pal DU, Verma A, Sah C, Upadhyay A, Gupta H (2026) Can an injected-failure benchmark pick your monitor? A four-part validity audit for enterprise agent deployment. In: Adv. NeurIPS (poster). arXiv:2606.02494. \url{https://doi.org/10.48550/arXiv.2606.02494}
+\bibitem{audit2} Xu T, Gao J (2026) Auditing failure attribution: Label predictability and judge behavior. arXiv:2610.17747. \url{https://doi.org/10.48550/arXiv.2610.17747} (preprint)
+\bibitem{catch} Zhao Y (2026) CatchBench: When can an agent failure be caught? arXiv:2608.22808. \url{https://doi.org/10.48550/arXiv.2608.22808} (preprint)
 \bibitem{dylan} Liu Z, Zhang Y, Li P, Liu Y, Yang D (2024) A dynamic LLM-powered agent network for task-oriented agent collaboration. In: Proc. Conf. Lang. Model. (COLM)
 \bibitem{agentverse} Chen W, Su Y, Zuo J, Yang C, Yuan C, et al (2024) AgentVerse: Facilitating multi-agent collaboration and exploring emergent behaviors. In: Proc. ICLR
-\bibitem{magentic} Fourney A, Bansal G, Mozannar H, Tan C, Salinas E, et al (2024) Magentic-One: A generalist multi-agent system for solving complex tasks. arXiv:2411.04468. https://doi.org/10.48550/arXiv.2411.04468
+\bibitem{magentic} Fourney A, Bansal G, Mozannar H, Tan C, Salinas E, et al (2024) Magentic-One: A generalist multi-agent system for solving complex tasks. arXiv:2411.04468. \url{https://doi.org/10.48550/arXiv.2411.04468}
 \bibitem{smol} Roucher A, del Moral AV, Wolf T, von Werra L, Kaunism\"aki E (2025) smolagents: A smol library to build great agentic systems. Hugging Face software repository
-\bibitem{trail} Deshpande D, Gangal V, Mehta H, Krishnan J, Kannappan A, Qian R (2025) TRAIL: Trace reasoning and agentic issue localization. arXiv:2505.08638. https://doi.org/10.48550/arXiv.2505.08638
-\bibitem{afanet} Li TW, Bei Y, Lin X, Tong H (2026) Beyond LLM-based reasoning: Lightweight GNNs for agent failure attribution. arXiv:2608.18575. https://doi.org/10.48550/arXiv.2608.18575 (preprint)
-\bibitem{geirhos} Geirhos R, Jacobsen JH, Michaelis C, Zemel R, Brendel W, Bethge M, Wichmann FA (2020) Shortcut learning in deep neural networks. Nat Mach Intell 2(11):665--673. https://doi.org/10.1038/s42256-020-00257-z
-\bibitem{saerens} Saerens M, Latinne P, Decaestecker C (2002) Adjusting the outputs of a classifier to new a priori probabilities: A simple procedure. Neural Comput 14(1):21--41. https://doi.org/10.1162/089976602753284446
+\bibitem{trail} Deshpande D, Gangal V, Mehta H, Krishnan J, Kannappan A, Qian R (2025) TRAIL: Trace reasoning and agentic issue localization. arXiv:2505.08638. \url{https://doi.org/10.48550/arXiv.2505.08638}
+\bibitem{afanet} Li TW, Bei Y, Lin X, Tong H (2026) Beyond LLM-based reasoning: Lightweight GNNs for agent failure attribution. arXiv:2608.18575. \url{https://doi.org/10.48550/arXiv.2608.18575} (preprint)
+\bibitem{geirhos} Geirhos R, Jacobsen JH, Michaelis C, Zemel R, Brendel W, Bethge M, Wichmann FA (2020) Shortcut learning in deep neural networks. Nat Mach Intell 2(11):665--673. \url{https://doi.org/10.1038/s42256-020-00257-z}
+\bibitem{saerens} Saerens M, Latinne P, Decaestecker C (2002) Adjusting the outputs of a classifier to new a priori probabilities: A simple procedure. Neural Comput 14(1):21--41. \url{https://doi.org/10.1162/089976602753284446}
 \bibitem{alexandari} Alexandari A, Kundaje A, Shrikumar A (2020) Maximum likelihood with bias-corrected calibration is hard-to-beat at label shift adaptation. In: Proc. ICML
 \bibitem{guo} Guo C, Pleiss G, Sun Y, Weinberger KQ (2017) On calibration of modern neural networks. In: Proc. ICML
 \bibitem{ganin} Ganin Y, Lempitsky V (2015) Unsupervised domain adaptation by backpropagation. In: Proc. ICML
 \bibitem{dropout} Srivastava N, Hinton G, Krizhevsky A, Sutskever I, Salakhutdinov R (2014) Dropout: A simple way to prevent neural networks from overfitting. J Mach Learn Res 15(56):1929--1958
-\bibitem{moddrop} Neverova N, Wolf C, Taylor G, Nebout F (2016) ModDrop: Adaptive multi-modal gesture recognition. IEEE Trans Pattern Anal Mach Intell 38(8):1692--1706. https://doi.org/10.1109/TPAMI.2015.2461544
+\bibitem{moddrop} Neverova N, Wolf C, Taylor G, Nebout F (2016) ModDrop: Adaptive multi-modal gesture recognition. IEEE Trans Pattern Anal Mach Intell 38(8):1692--1706. \url{https://doi.org/10.1109/TPAMI.2015.2461544}
 \bibitem{zheng} Zheng L, Chiang WL, Sheng Y, Zhuang S, Wu Z, et al (2023) Judging LLM-as-a-judge with MT-Bench and Chatbot Arena. In: Adv. NeurIPS, Datasets and Benchmarks Track
 \bibitem{minilm} Wang W, Wei F, Dong L, Bao H, Yang N, Zhou M (2020) MiniLM: Deep self-attention distillation for task-agnostic compression of pre-trained transformers. In: Adv. NeurIPS
-\bibitem{sbert} Reimers N, Gurevych I (2019) Sentence-BERT: Sentence embeddings using Siamese BERT-networks. In: Proc. EMNLP, pp 3980--3990. https://doi.org/10.18653/v1/D19-1410
-\bibitem{qwen} Qwen Team (2024) Qwen2.5 technical report. arXiv:2412.15115. https://doi.org/10.48550/arXiv.2412.15115
-\bibitem{zenodo} Mahajan A, Kumar Y, Yadav S, Yadav S (2026) Code, results and logs for failure attribution in LLM-based multi-agent systems: an audit of AEGIS-Bench and transfer to natural failures (v1.0.1). Zenodo. https://doi.org/10.5281/zenodo.24353926
+\bibitem{sbert} Reimers N, Gurevych I (2019) Sentence-BERT: Sentence embeddings using Siamese BERT-networks. In: Proc. EMNLP, pp 3980--3990. \url{https://doi.org/10.18653/v1/D19-1410}
+\bibitem{qwen} Qwen Team (2024) Qwen2.5 technical report. arXiv:2412.15115. \url{https://doi.org/10.48550/arXiv.2412.15115}
+\bibitem{zenodo} Mahajan A, Kumar Y, Yadav S, Yadav S (2026) Code, results and logs for failure attribution in LLM-based multi-agent systems: an audit of AEGIS-Bench and transfer to natural failures (v1.0.1). Zenodo. \url{https://doi.org/10.5281/zenodo.24353926}
 \bibitem{aegisfix} Kong F, et al (2026) AEGIS corrected data splits (split-fix-v1) and historical re-evaluation subset with audit report. Hugging Face dataset Fancylalala/AEGIS, revision split-fix-v1; GitHub kfq20/AEGIS, commit a945d06 (December 2026)
-\bibitem{stepfinder} Zhu T, Wu Y, Jin W, Li Y, Huang G (2026) StepFinder: A temporal semantic framework for failure attribution in multi-agent systems. In: Proc. 32nd ACM SIGKDD Conf. Knowledge Discovery and Data Mining (KDD '26). https://doi.org/10.1145/3770855.3817991
-\bibitem{chief} Wang Y, Wu W, Wang J, Wang Q (2026) From flat logs to causal graphs: Hierarchical failure attribution for LLM-based multi-agent systems. arXiv:2602.23701 (preprint)
-\bibitem{falat} FALAT: Tracing failures in LLM agent trajectories via dependency-guided search (2026) arXiv:2606.00765 (preprint)
-\bibitem{elephant} Chen M, Wang J, Mu F, Wang Y, et al (2026) Seeing the whole elephant: A benchmark for failure attribution in LLM-based multi-agent systems. arXiv:2604.22708 (preprint)
-\bibitem{mpbench} Rethinking failure attribution in multi-agent systems: A multi-perspective benchmark and evaluation (2026) arXiv:2603.25001 (preprint)
-\bibitem{circa} Li M, Li Z, Yin K, Nie X, Zhang W, Sui K, Pei D (2022) Causal inference-based root cause analysis for online service systems with intervention recognition. In: Proc. 28th ACM SIGKDD Conf. Knowledge Discovery and Data Mining (KDD '22), pp 3230--3240. https://doi.org/10.1145/3534678.3539041
-\bibitem{reason} Wang D, Chen Z, Ni J, Tong L, Wang Z, Fu Y, Chen H (2023) Interdependent causal networks for root cause localization. In: Proc. 29th ACM SIGKDD Conf. Knowledge Discovery and Data Mining (KDD '23), pp 5051--5060. https://doi.org/10.1145/3580305.3599849
-\bibitem{iforest} Liu FT, Ting KM, Zhou ZH (2008) Isolation forest. In: Proc. 8th IEEE Int. Conf. Data Mining (ICDM '08), pp 413--422. https://doi.org/10.1109/ICDM.2008.17
-\bibitem{iforestTKDD} Liu FT, Ting KM, Zhou ZH (2012) Isolation-based anomaly detection. ACM Trans Knowl Discov Data 6(1):3. https://doi.org/10.1145/2133360.2133363
+\bibitem{stepfinder} Zhu T, Wu Y, Jin W, Li Y, Huang G (2026) StepFinder: A temporal semantic framework for failure attribution in multi-agent systems. In: Proc. 32nd ACM SIGKDD Conf. Knowledge Discovery and Data Mining (KDD '26). \url{https://doi.org/10.1145/3770855.3817991}
+\bibitem{chief} Wang Y, Wu W, Wang J, Wang Q (2026) From flat logs to causal graphs: Hierarchical failure attribution for LLM-based multi-agent systems. arXiv:2602.23701. \url{https://doi.org/10.48550/arXiv.2602.23701} (preprint)
+\bibitem{falat} Rafi MN, Kim DJ, Ahasanuzzaman M, Wang Z, Chen TH (2026) FALAT: Tracing failures in LLM agent trajectories via dependency-guided search. arXiv:2606.00765. \url{https://doi.org/10.48550/arXiv.2606.00765} (preprint)
+\bibitem{elephant} Chen M, Wang J, Mu F, Wang Y, et al (2026) Seeing the whole elephant: A benchmark for failure attribution in LLM-based multi-agent systems. arXiv:2604.22708. \url{https://doi.org/10.48550/arXiv.2604.22708} (preprint)
+\bibitem{mpbench} In Y, Tanjim M, Subramanian J, Kim S, Bhattacharya U, et al (2026) Rethinking failure attribution in multi-agent systems: A multi-perspective benchmark and evaluation. arXiv:2603.25001. \url{https://doi.org/10.48550/arXiv.2603.25001} (preprint)
+\bibitem{circa} Li M, Li Z, Yin K, Nie X, Zhang W, Sui K, Pei D (2022) Causal inference-based root cause analysis for online service systems with intervention recognition. In: Proc. 28th ACM SIGKDD Conf. Knowledge Discovery and Data Mining (KDD '22), pp 3230--3240. \url{https://doi.org/10.1145/3534678.3539041}
+\bibitem{reason} Wang D, Chen Z, Ni J, Tong L, Wang Z, Fu Y, Chen H (2023) Interdependent causal networks for root cause localization. In: Proc. 29th ACM SIGKDD Conf. Knowledge Discovery and Data Mining (KDD '23), pp 5051--5060. \url{https://doi.org/10.1145/3580305.3599849}
+\bibitem{iforest} Liu FT, Ting KM, Zhou ZH (2008) Isolation forest. In: Proc. 8th IEEE Int. Conf. Data Mining (ICDM '08), pp 413--422. \url{https://doi.org/10.1109/ICDM.2008.17}
+\bibitem{iforestTKDD} Liu FT, Ting KM, Zhou ZH (2012) Isolation-based anomaly detection. ACM Trans Knowl Discov Data 6(1):3. \url{https://doi.org/10.1145/2133360.2133363}
 \bibitem{gadsurvey} Ma X, Wu J, Xue S, Yang J, Zhou C, Sheng QZ, Xiong H, Akoglu L (2023) A comprehensive survey on graph anomaly detection with deep learning. IEEE Trans Knowl Data Eng 35(12):12012--12038
-\bibitem{gadsurvey2} Qiao H, Tong H, An B, King I, Aggarwal C, Pang G (2025) Deep graph anomaly detection: A survey and new perspectives. IEEE Trans Knowl Data Eng. https://doi.org/10.1109/TKDE.2025.3581578
-\bibitem{mlreview} Zhang ML, Zhou ZH (2014) A review on multi-label learning algorithms. IEEE Trans Knowl Data Eng 26(8):1819--1837. https://doi.org/10.1109/TKDE.2013.39
-\bibitem{rakel} Tsoumakas G, Katakis I, Vlahavas I (2011) Random k-labelsets for multilabel classification. IEEE Trans Knowl Data Eng 23(7):1079--1089. https://doi.org/10.1109/TKDE.2010.164
-\bibitem{cc} Read J, Pfahringer B, Holmes G, Frank E (2011) Classifier chains for multi-label classification. Mach Learn 85(3):333--359
-\bibitem{mlknn} Zhang ML, Zhou ZH (2007) ML-KNN: A lazy learning approach to multi-label learning. Pattern Recognit 40(7):2038--2048
+\bibitem{gadsurvey2} Qiao H, Tong H, An B, King I, Aggarwal C, Pang G (2025) Deep graph anomaly detection: A survey and new perspectives. IEEE Trans Knowl Data Eng. \url{https://doi.org/10.1109/TKDE.2025.3581578}
+\bibitem{mlreview} Zhang ML, Zhou ZH (2014) A review on multi-label learning algorithms. IEEE Trans Knowl Data Eng 26(8):1819--1837. \url{https://doi.org/10.1109/TKDE.2013.39}
+\bibitem{rakel} Tsoumakas G, Katakis I, Vlahavas I (2011) Random k-labelsets for multilabel classification. IEEE Trans Knowl Data Eng 23(7):1079--1089. \url{https://doi.org/10.1109/TKDE.2010.164}
+\bibitem{cc} Read J, Pfahringer B, Holmes G, Frank E (2011) Classifier chains for multi-label classification. Mach Learn 85(3):333--359. \url{https://doi.org/10.1007/s10994-011-5256-5}
+\bibitem{mlknn} Zhang ML, Zhou ZH (2007) ML-KNN: A lazy learning approach to multi-label learning. Pattern Recognit 40(7):2038--2048. \url{https://doi.org/10.1016/j.patcog.2006.12.019}
 \bibitem{lgbm} Ke G, Meng Q, Finley T, Wang T, Chen W, Ma W, Ye Q, Liu TY (2017) LightGBM: A highly efficient gradient boosting decision tree. In: Adv. NeurIPS 30
-\bibitem{leakkdd} Kaufman S, Rosset S, Perlich C (2011) Leakage in data mining: Formulation, detection, and avoidance. In: Proc. 17th ACM SIGKDD Int. Conf. Knowledge Discovery and Data Mining (KDD '11), pp 556--563. https://doi.org/10.1145/2020408.2020496
-\bibitem{leaktkdd} Kaufman S, Rosset S, Perlich C, Stitelman O (2012) Leakage in data mining: Formulation, detection, and avoidance. ACM Trans Knowl Discov Data 6(4):15. https://doi.org/10.1145/2382577.2382579
-\bibitem{contam} Xu C, Guan S, Greene D, Kechadi MT (2024) Benchmark data contamination of large language models: A survey. arXiv:2406.04244
-\bibitem{drift} Lu J, Liu A, Dong F, Gu F, Gama J, Zhang G (2019) Learning under concept drift: A review. IEEE Trans Knowl Data Eng 31(12):2346--2363. https://doi.org/10.1109/TKDE.2018.2876857
-\bibitem{dg} Wang J, Lan C, Liu C, Ouyang Y, Qin T, Lu W, Chen Y, Zeng W, Yu PS (2023) Generalizing to unseen domains: A survey on domain generalization. IEEE Trans Knowl Data Eng 35(8):8052--8072
+\bibitem{leakkdd} Kaufman S, Rosset S, Perlich C (2011) Leakage in data mining: Formulation, detection, and avoidance. In: Proc. 17th ACM SIGKDD Int. Conf. Knowledge Discovery and Data Mining (KDD '11), pp 556--563. \url{https://doi.org/10.1145/2020408.2020496}
+\bibitem{leaktkdd} Kaufman S, Rosset S, Perlich C, Stitelman O (2012) Leakage in data mining: Formulation, detection, and avoidance. ACM Trans Knowl Discov Data 6(4):15. \url{https://doi.org/10.1145/2382577.2382579}
+\bibitem{contam} Xu C, Guan S, Greene D, Kechadi MT (2024) Benchmark data contamination of large language models: A survey. arXiv:2406.04244. \url{https://doi.org/10.48550/arXiv.2406.04244}
+\bibitem{drift} Lu J, Liu A, Dong F, Gu F, Gama J, Zhang G (2019) Learning under concept drift: A review. IEEE Trans Knowl Data Eng 31(12):2346--2363. \url{https://doi.org/10.1109/TKDE.2018.2876857}
+\bibitem{dg} Wang J, Lan C, Liu C, Ouyang Y, Qin T, Lu W, Chen Y, Zeng W, Yu PS (2023) Generalizing to unseen domains: A survey on domain generalization. IEEE Trans Knowl Data Eng 35(8):8052--8072. \url{https://doi.org/10.1109/TKDE.2022.3178128}
 \bibitem{bbse} Lipton ZC, Wang YX, Smola AJ (2018) Detecting and correcting for label shift with black box predictors. In: Proc. ICML
-\bibitem{dwlr} Li J, Yang Y, Chen Y, Zhang J, Lai Z, Pan L (2024) DWLR: Domain adaptation under label shift for wearable sensor. In: Proc. 33rd Int. Joint Conf. Artificial Intelligence (IJCAI-24), pp 4425--4433. https://doi.org/10.24963/ijcai.2024/489
-\bibitem{strumbelj} \v{S}trumbelj E, Kononenko I (2014) Explaining prediction models and individual predictions with feature contributions. Knowl Inf Syst 41(3):647--665. https://doi.org/10.1007/s10115-013-0679-x
+\bibitem{dwlr} Li J, Yang Y, Chen Y, Zhang J, Lai Z, Pan L (2024) DWLR: Domain adaptation under label shift for wearable sensor. In: Proc. 33rd Int. Joint Conf. Artificial Intelligence (IJCAI-24), pp 4425--4433. \url{https://doi.org/10.24963/ijcai.2024/489}
+\bibitem{strumbelj} \v{S}trumbelj E, Kononenko I (2014) Explaining prediction models and individual predictions with feature contributions. Knowl Inf Syst 41(3):647--665. \url{https://doi.org/10.1007/s10115-013-0679-x}
 \end{thebibliography}
 
 \end{document}
