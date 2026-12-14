@@ -1,0 +1,114 @@
+{
+ "frozen_four_player": {
+  "repo_test": {
+   "floor": 6.47,
+   "full": 19.83,
+   "phi": {
+    "content": 9.97,
+    "name": 3.28,
+    "framework": -1.28,
+    "counts": 1.38
+   },
+   "coalitions": {
+    "none": 6.47,
+    "content": 16.92,
+    "name": 10.22,
+    "framework": 0.35,
+    "counts": 8.33,
+    "content+name": 18.76,
+    "content+framework": 17.51,
+    "content+counts": 17.0,
+    "framework+name": 9.74,
+    "counts+name": 11.04,
+    "counts+framework": 8.81,
+    "content+framework+name": 19.75,
+    "content+counts+name": 19.34,
+    "content+counts+framework": 17.28,
+    "counts+framework+name": 10.77,
+    "content+counts+framework+name": 19.83
+   }
+  },
+  "hf_test": {
+   "floor": 7.35,
+   "full": 23.48,
+   "phi": {
+    "content": 11.89,
+    "name": 3.75,
+    "framework": -1.04,
+    "counts": 1.53
+   },
+   "coalitions": {
+    "none": 7.35,
+    "content": 18.61,
+    "name": 11.68,
+    "framework": 0.91,
+    "counts": 9.65,
+    "content+name": 22.32,
+    "content+framework": 20.44,
+    "content+counts": 20.05,
+    "framework+name": 11.19,
+    "counts+name": 12.18,
+    "counts+framework": 10.89,
+    "content+framework+name": 24.11,
+    "content+counts+name": 22.8,
+    "content+counts+framework": 20.78,
+    "counts+framework+name": 11.84,
+    "content+counts+framework+name": 23.48
+   }
+  },
+  "who_when": {
+   "floor": 3.42,
+   "full": 1.49,
+   "phi": {
+    "content": -1.56,
+    "name": -1.0,
+    "framework": -0.49,
+    "counts": 1.12
+   },
+   "coalitions": {
+    "none": 3.42,
+    "content": 3.56,
+    "name": 4.58,
+    "framework": 3.68,
+    "counts": 7.32,
+    "content+name": 2.18,
+    "content+framework": 3.8,
+    "content+counts": 3.82,
+    "framework+name": 3.3,
+    "counts+name": 4.13,
+    "counts+framework": 4.09,
+    "content+framework+name": 1.5,
+    "content+counts+name": 2.27,
+    "content+counts+framework": 3.92,
+    "counts+framework+name": 4.66,
+    "content+counts+framework+name": 1.49
+   }
+  }
+ },
+ "ensemble_two_player": {
+  "repo_test": {
+   "v": {
+    "name+peer": 35.77,
+    "name": 32.77,
+    "peer": 34.93,
+    "none": 31.84
+   },
+   "phi": {
+    "name": 0.89,
+    "peer": 3.04
+   }
+  },
+  "who_when": {
+   "v": {
+    "name+peer": 4.96,
+    "name": 6.16,
+    "peer": 4.71,
+    "none": 4.77
+   },
+   "phi": {
+    "name": 0.82,
+    "peer": -0.63
+   }
+  }
+ }
+}

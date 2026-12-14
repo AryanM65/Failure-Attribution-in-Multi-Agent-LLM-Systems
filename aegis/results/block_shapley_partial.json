@@ -1,0 +1,77 @@
+{
+ "content": {
+  "repo_test": 16.91847047532305,
+  "hf_test": 18.609468039554418,
+  "who_when": 3.5607613762470467
+ },
+ "name": {
+  "repo_test": 10.224353476298013,
+  "hf_test": 11.678985424037549,
+  "who_when": 4.580338030663097
+ },
+ "framework": {
+  "repo_test": 0.34722222222222227,
+  "hf_test": 0.9090909090909092,
+  "who_when": 3.6755557424151624
+ },
+ "counts": {
+  "repo_test": 8.326888172435849,
+  "hf_test": 9.646631416255403,
+  "who_when": 7.321158609975814
+ },
+ "content+name": {
+  "repo_test": 18.761217336965554,
+  "hf_test": 22.321606581160445,
+  "who_when": 2.1757749400692012
+ },
+ "content+framework": {
+  "repo_test": 17.509143627883432,
+  "hf_test": 20.439909391201105,
+  "who_when": 3.804729686598602
+ },
+ "content+counts": {
+  "repo_test": 17.003923112145202,
+  "hf_test": 20.04577494610389,
+  "who_when": 3.8205535757661715
+ },
+ "name+framework": {
+  "repo_test": 9.735775064853181,
+  "hf_test": 11.189020678643024,
+  "who_when": 3.302498552524249
+ },
+ "name+counts": {
+  "repo_test": 11.042730889484366,
+  "hf_test": 12.175657570934273,
+  "who_when": 4.125365955304366
+ },
+ "framework+counts": {
+  "repo_test": 8.814280719665328,
+  "hf_test": 10.892653463312017,
+  "who_when": 4.091946295394214
+ },
+ "content+name+framework": {
+  "repo_test": 19.750977503114033,
+  "hf_test": 24.110591276524275,
+  "who_when": 1.4986300652496314
+ },
+ "content+name+counts": {
+  "repo_test": 19.343497114409544,
+  "hf_test": 22.798749090892823,
+  "who_when": 2.2670727265907544
+ },
+ "content+framework+counts": {
+  "repo_test": 17.282115919345845,
+  "hf_test": 20.775030907783343,
+  "who_when": 3.915068899531085
+ },
+ "name+framework+counts": {
+  "repo_test": 10.774664570624047,
+  "hf_test": 11.84071799064948,
+  "who_when": 4.65859758805817
+ },
+ "content+name+framework+counts": {
+  "repo_test": 19.828961988052107,
+  "hf_test": 23.477465348792382,
+  "who_when": 1.4905040382615344
+ }
+}

@@ -1,0 +1,212 @@
+{
+ "true_prior": [
+  0.1087,
+  0.0163,
+  0.0109,
+  0.0,
+  0.0,
+  0.0054,
+  0.125,
+  0.0543,
+  0.0054,
+  0.0,
+  0.2609,
+  0.0978,
+  0.1087,
+  0.2065
+ ],
+ "rows": {
+  "names+peer|none": {
+   "pair": 4.96,
+   "agent": 49.93,
+   "error": 7.96,
+   "gain": 0.0,
+   "lo": 0.0,
+   "hi": 0.0
+  },
+  "names+peer|em": {
+   "pair": 5.14,
+   "agent": 51.69,
+   "error": 10.28,
+   "gain": 0.19,
+   "lo": -1.56,
+   "hi": 1.88
+  },
+  "names+peer|bbse": {
+   "pair": 4.07,
+   "agent": 51.98,
+   "error": 8.84,
+   "gain": -0.89,
+   "lo": -2.87,
+   "hi": 0.99
+  },
+  "names+peer|bcts_em": {
+   "pair": 5.06,
+   "agent": 51.16,
+   "error": 10.35,
+   "gain": 0.11,
+   "lo": -1.77,
+   "hi": 1.89
+  },
+  "names+peer|oracle": {
+   "pair": 10.77,
+   "agent": 49.84,
+   "error": 23.71,
+   "gain": 5.82,
+   "lo": 3.27,
+   "hi": 8.45
+  },
+  "names|none": {
+   "pair": 6.16,
+   "agent": 51.03,
+   "error": 12.56,
+   "gain": 0.0,
+   "lo": 0.0,
+   "hi": 0.0
+  },
+  "names|em": {
+   "pair": 10.68,
+   "agent": 51.27,
+   "error": 23.12,
+   "gain": 4.51,
+   "lo": 1.78,
+   "hi": 7.22
+  },
+  "names|bbse": {
+   "pair": 9.01,
+   "agent": 50.17,
+   "error": 18.41,
+   "gain": 2.85,
+   "lo": 0.08,
+   "hi": 5.54
+  },
+  "names|bcts_em": {
+   "pair": 9.69,
+   "agent": 50.08,
+   "error": 20.46,
+   "gain": 3.52,
+   "lo": 0.87,
+   "hi": 6.11
+  },
+  "names|oracle": {
+   "pair": 12.97,
+   "agent": 50.79,
+   "error": 26.92,
+   "gain": 6.8,
+   "lo": 4.02,
+   "hi": 9.53
+  },
+  "peer|none": {
+   "pair": 4.71,
+   "agent": 45.21,
+   "error": 7.9,
+   "gain": 0.0,
+   "lo": 0.0,
+   "hi": 0.0
+  },
+  "peer|em": {
+   "pair": 3.78,
+   "agent": 48.38,
+   "error": 7.64,
+   "gain": -0.93,
+   "lo": -3.05,
+   "hi": 1.16
+  },
+  "peer|bbse": {
+   "pair": 3.38,
+   "agent": 49.07,
+   "error": 7.51,
+   "gain": -1.34,
+   "lo": -3.71,
+   "hi": 0.93
+  },
+  "peer|bcts_em": {
+   "pair": 3.58,
+   "agent": 48.31,
+   "error": 7.2,
+   "gain": -1.13,
+   "lo": -3.22,
+   "hi": 0.92
+  },
+  "peer|oracle": {
+   "pair": 8.66,
+   "agent": 44.81,
+   "error": 20.19,
+   "gain": 3.95,
+   "lo": 1.59,
+   "hi": 6.43
+  },
+  "neither|none": {
+   "pair": 4.77,
+   "agent": 46.19,
+   "error": 9.82,
+   "gain": 0.0,
+   "lo": 0.0,
+   "hi": 0.0
+  },
+  "neither|em": {
+   "pair": 6.67,
+   "agent": 47.81,
+   "error": 15.86,
+   "gain": 1.91,
+   "lo": -0.16,
+   "hi": 3.92
+  },
+  "neither|bbse": {
+   "pair": 6.69,
+   "agent": 47.64,
+   "error": 14.92,
+   "gain": 1.92,
+   "lo": -0.99,
+   "hi": 4.76
+  },
+  "neither|bcts_em": {
+   "pair": 6.94,
+   "agent": 47.3,
+   "error": 16.46,
+   "gain": 2.17,
+   "lo": -0.14,
+   "hi": 4.41
+  },
+  "neither|oracle": {
+   "pair": 8.47,
+   "agent": 45.25,
+   "error": 22.91,
+   "gain": 3.71,
+   "lo": 1.53,
+   "hi": 5.95
+  }
+ },
+ "prior_l1": {
+  "names+peer": {
+   "em": 1.411,
+   "bbse": 1.497,
+   "bcts_em": 1.454,
+   "source": 0.971
+  },
+  "names": {
+   "em": 1.032,
+   "bbse": 1.239,
+   "bcts_em": 1.179,
+   "source": 0.971
+  },
+  "peer": {
+   "em": 1.619,
+   "bbse": 1.741,
+   "bcts_em": 1.693,
+   "source": 0.971
+  },
+  "neither": {
+   "em": 1.173,
+   "bbse": 1.45,
+   "bcts_em": 1.15,
+   "source": 0.971
+  }
+ },
+ "ece": {
+  "val_agent": 0.0217,
+  "ww_agent": 0.1548,
+  "val_mode_given_faulty": 0.0083,
+  "ww_mode_given_faulty": 0.0582
+ }
+}
